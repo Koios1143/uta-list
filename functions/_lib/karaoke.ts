@@ -82,11 +82,26 @@ export function lookupDam(title: string, artist: string): Promise<BrandLookup> {
 // JOYSOUND：公開的搜尋頁與歌曲頁（Next.js），資料在頁面內嵌的 self.__next_f 區塊裡。
 const JOY = 'https://www.joysound.com'
 
-async function joyPayload(path: string): Promise<string> {
+// trace：記下每個頁面拿到什麼（狀態、大小、CDN 節點與快取），找不到時回傳給前端顯示，方便追查正式環境的差異。
+async function joyPayload(path: string, trace: string[]): Promise<string> {
   const res = await fetch(JOY + path, { headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) })
-  if (!res.ok) throw new Error(`JOYSOUND 查詢失敗 (${res.status})`)
-  const html = await res.text()
+  const html = res.ok ? await res.text() : ''
   const chunks = [...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)].map((m) => JSON.parse(m[1]) as string)
+  const h = (name: string) => res.headers.get(name) ?? '-'
+  trace.push(
+    [
+      path.split('?')[0],
+      res.status,
+      `${Math.round(html.length / 1024)}KB`,
+      `chunks=${chunks.length}`,
+      `songs=${(html.match(/naviGroupId/g) ?? []).length}`,
+      `pop=${h('x-amz-cf-pop')}`,
+      `cache=${h('x-cache')}`,
+      `age=${h('age')}`,
+      `title=${(html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '-').slice(0, 40)}`,
+    ].join(' '),
+  )
+  if (!res.ok) throw new Error(`JOYSOUND 查詢失敗 (${res.status})`)
   if (!chunks.length) throw new Error('JOYSOUND 頁面格式改變，無法解析')
   return chunks.join('')
 }
@@ -133,20 +148,21 @@ export function parseJoyModels(payload: string): string[] {
 }
 
 export function lookupJoysound(title: string, artist: string): Promise<BrandLookup> {
+  const trace: string[] = []
   return guard(async () => {
     // 1. 用歌名搜尋：第一頁只有約 10 首，同名歌很多時（例如「レンズ」）目標可能不在裡面。
-    const results = parseJoySongs(await joyPayload(`/web/search/cross?${new URLSearchParams({ match: '1', keyword: title })}`))
+    const results = parseJoySongs(await joyPayload(`/web/search/cross?${new URLSearchParams({ match: '1', keyword: title })}`, trace))
     let hit = results.find((s) => sameSong(s, title, artist))
     let candidates = results.length
 
     // 2. 改從歌手頁找：搜尋名稱完全相符的歌手，依新到舊翻頁。
     if (!hit && artist) {
-      const artists = parseJoyArtists(await joyPayload(`/web/search/artist?${new URLSearchParams({ keyword: artist, match: '1' })}`))
+      const artists = parseJoyArtists(await joyPayload(`/web/search/artist?${new URLSearchParams({ keyword: artist, match: '1' })}`, trace))
       const found = artists.find((a) => normalize(a.name) === normalize(artist))
       const seen = new Set<string>()
       for (let page = 1; found && !hit && page <= 4; page++) {
         const params = new URLSearchParams({ sortOrder: 'new', orderBy: 'desc', page: String(page) })
-        const fresh = parseJoySongs(await joyPayload(`/web/search/artist/${found.id}?${params}`)).filter((s) => !seen.has(s.id))
+        const fresh = parseJoySongs(await joyPayload(`/web/search/artist/${found.id}?${params}`, trace)).filter((s) => !seen.has(s.id))
         if (!fresh.length) break
         fresh.forEach((s) => seen.add(s.id))
         candidates += fresh.length
@@ -154,8 +170,8 @@ export function lookupJoysound(title: string, artist: string): Promise<BrandLook
       }
     }
 
-    if (!hit) return { status: 'not_found', candidates }
-    const models = parseJoyModels(await joyPayload(`/web/search/song/${hit.id}`))
+    if (!hit) return { status: 'not_found', candidates, debug: trace.join('\n') }
+    const models = parseJoyModels(await joyPayload(`/web/search/song/${hit.id}`, trace))
     return { status: 'found', url: `${JOY}/web/search/song/${hit.id}`, title: hit.title, artist: hit.artist, models }
   })
 }
