@@ -4,9 +4,11 @@ import { fetchSongIndex, type Catalog, type SongIndex } from '../api'
 import { normalize } from '../lib/normalize'
 import { useLoad } from '../lib/useLoad'
 import Artwork from '../components/Artwork'
-import { BRAND_LABEL, formatKey, type Brand, type Song } from '../types'
+import Icon from '../components/Icon'
+import KeyBadge from '../components/KeyBadge'
+import { BRAND_LABEL, type Brand, type Song } from '../types'
 
-type MachineFilter = { kind: 'all' } | { kind: 'brand'; brand: Brand } | { kind: 'machine'; id: number }
+type BrandFilter = 'all' | Brand
 type SortKey = 'recent' | 'title' | 'artist'
 
 const SORTERS: Record<SortKey, (a: Song, b: Song) => number> = {
@@ -15,66 +17,109 @@ const SORTERS: Record<SortKey, (a: Song, b: Song) => number> = {
   artist: (a, b) => a.artist.localeCompare(b.artist, 'ja') || a.title.localeCompare(b.title, 'ja'),
 }
 
-function encodeFilter(f: MachineFilter): string {
-  return f.kind === 'all' ? 'all' : f.kind === 'brand' ? `brand:${f.brand}` : `machine:${f.id}`
-}
-
-function decodeFilter(v: string): MachineFilter {
-  const [kind, arg] = v.split(':')
-  if (kind === 'brand') return { kind: 'brand', brand: arg as Brand }
-  if (kind === 'machine') return { kind: 'machine', id: Number(arg) }
-  return { kind: 'all' }
-}
+const BRAND_FILTERS: { value: BrandFilter; label: string }[] = [
+  { value: 'all', label: '全部' },
+  { value: 'dam', label: BRAND_LABEL.dam },
+  { value: 'joysound', label: BRAND_LABEL.joysound },
+]
 
 export default function SongList({ catalog }: { catalog: Catalog }) {
   const [index] = useLoad(fetchSongIndex, [])
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<MachineFilter>({ kind: 'all' })
+  const [brand, setBrand] = useState<BrandFilter>('all')
+  const [machineId, setMachineId] = useState<number | null>(null)
   const [sort, setSort] = useState<SortKey>('recent')
 
-  if (index.state === 'loading') return <p className="muted">載入中…</p>
-  if (index.state === 'error') return <p className="error">{index.message}</p>
+  function chooseBrand(next: BrandFilter) {
+    setBrand(next)
+    setMachineId(null)
+  }
 
   return (
     <>
       <div className="toolbar">
-        <input
-          type="search"
-          placeholder="歌名、歌手、專輯、標籤、記得的歌詞…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <div className="row">
-          <select value={encodeFilter(filter)} onChange={(e) => setFilter(decodeFilter(e.target.value))}>
-            <option value="all">所有機台</option>
-            {(['dam', 'joysound'] as const).map((brand) => (
-              <optgroup key={brand} label={BRAND_LABEL[brand]}>
-                <option value={`brand:${brand}`}>{BRAND_LABEL[brand]}（任一機種）</option>
-                {catalog.machines
-                  .filter((m) => m.brand === brand)
-                  .map((m) => (
-                    <option key={m.id} value={`machine:${m.id}`}>{m.name}</option>
-                  ))}
-              </optgroup>
+        <label className="search">
+          <Icon name="search" />
+          <input
+            type="search"
+            aria-label="搜尋歌曲"
+            placeholder="歌名、歌手、標籤、一句歌詞…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <div className="filters">
+          <div className="chips" role="group" aria-label="機台品牌">
+            {BRAND_FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                className="chip-button"
+                aria-pressed={brand === f.value}
+                onClick={() => chooseBrand(f.value)}
+              >
+                {f.label}
+              </button>
             ))}
-          </select>
-          <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+          </div>
+          <select aria-label="排序" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
             <option value="recent">最近新增</option>
-            <option value="title">歌名</option>
-            <option value="artist">歌手</option>
+            <option value="title">依歌名</option>
+            <option value="artist">依歌手</option>
           </select>
         </div>
+        {brand !== 'all' && (
+          <select
+            aria-label="機種"
+            value={machineId ?? ''}
+            onChange={(e) => setMachineId(e.target.value ? Number(e.target.value) : null)}
+          >
+            <option value="">{BRAND_LABEL[brand]} 任一機種有收錄</option>
+            {catalog.machines
+              .filter((m) => m.brand === brand)
+              .map((m) => (
+                <option key={m.id} value={m.id}>{m.name} 有收錄</option>
+              ))}
+          </select>
+        )}
       </div>
-      <Results index={index.data} catalog={catalog} query={query} filter={filter} sort={sort} />
+      {index.state === 'loading' && <SkeletonList />}
+      {index.state === 'error' && <p className="error">{index.message}</p>}
+      {index.state === 'ready' && (
+        <Results index={index.data} catalog={catalog} query={query} brand={brand} machineId={machineId} sort={sort} />
+      )}
     </>
   )
 }
 
-function Results(props: { index: SongIndex; catalog: Catalog; query: string; filter: MachineFilter; sort: SortKey }) {
-  const { index, catalog, query, filter, sort } = props
+function SkeletonList() {
+  return (
+    <ul className="song-list" aria-busy="true" aria-label="載入中">
+      {[0, 1, 2, 3].map((i) => (
+        <li key={i} className="song-row skeleton">
+          <div className="artwork" style={{ width: 56, height: 56 }} />
+          <div className="song-meta">
+            <span className="bar" style={{ width: '60%' }} />
+            <span className="bar" style={{ width: '35%' }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Results(props: {
+  index: SongIndex
+  catalog: Catalog
+  query: string
+  brand: BrandFilter
+  machineId: number | null
+  sort: SortKey
+}) {
+  const { index, catalog, query, brand, machineId, sort } = props
 
   const machineBrand = useMemo(() => new Map(catalog.machines.map((m) => [m.id, m.brand])), [catalog])
-  const systemName = useMemo(() => new Map(catalog.scoringSystems.map((s) => [s.id, s.name])), [catalog])
+  const systemById = useMemo(() => new Map(catalog.scoringSystems.map((s) => [s.id, s])), [catalog])
 
   const availableOn = useMemo(() => {
     const map = new Map<string, Set<number>>()
@@ -86,61 +131,84 @@ function Results(props: { index: SongIndex; catalog: Catalog; query: string; fil
     return map
   }, [index])
 
+  // 每首歌在各品牌的最高分（同品牌的採點都是 100 分制，取最高的那個方案）。
   const bestBySong = useMemo(() => {
-    const map = new Map<string, typeof index.best>()
-    for (const b of index.best) map.set(b.song_id, [...(map.get(b.song_id) ?? []), b])
-    for (const list of map.values()) list.sort((a, b) => b.times_sung - a.times_sung)
+    const map = new Map<string, Partial<Record<Brand, { score: number; system: string }>>>()
+    for (const b of index.best) {
+      const sys = systemById.get(b.scoring_system_id)
+      if (!sys) continue
+      const entry = map.get(b.song_id) ?? {}
+      if (!entry[sys.brand] || entry[sys.brand]!.score < b.best_score) {
+        entry[sys.brand] = { score: b.best_score, system: sys.name }
+      }
+      map.set(b.song_id, entry)
+    }
     return map
-  }, [index])
+  }, [index, systemById])
 
   const songs = useMemo(() => {
     const q = normalize(query)
     const matchesFilter = (s: Song) => {
-      if (filter.kind === 'all') return true
+      if (brand === 'all') return true
       const ids = availableOn.get(s.id)
       if (!ids) return false
-      if (filter.kind === 'machine') return ids.has(filter.id)
-      return [...ids].some((id) => machineBrand.get(id) === filter.brand)
+      if (machineId !== null) return ids.has(machineId)
+      return [...ids].some((id) => machineBrand.get(id) === brand)
     }
     const matchesQuery = (s: Song) =>
       !q ||
       normalize([s.title, s.artist, s.album, s.tags.join(' '), s.lyrics_hint, s.lyrics, s.notes].join('\n')).includes(q)
     return index.songs.filter((s) => matchesFilter(s) && matchesQuery(s)).sort(SORTERS[sort])
-  }, [index, query, filter, sort, availableOn, machineBrand])
+  }, [index, query, brand, machineId, sort, availableOn, machineBrand])
 
   if (index.songs.length === 0) {
     return (
-      <p className="muted center">
-        還沒有歌。<Link to="/new">新增第一首</Link>
-      </p>
+      <div className="empty">
+        <Icon name="music" size={40} />
+        <p>還沒有歌。把會唱的歌加進來，下次點歌就不用想了。</p>
+        <Link to="/new" className="button primary">
+          <Icon name="plus" /> 新增第一首
+        </Link>
+      </div>
     )
   }
-  if (songs.length === 0) return <p className="muted center">沒有符合條件的歌</p>
+  if (songs.length === 0) {
+    return (
+      <div className="empty">
+        <Icon name="search" size={40} />
+        <p>沒有符合條件的歌</p>
+        {brand !== 'all' && <p className="small muted">只會列出標記為「有收錄」的歌</p>}
+      </div>
+    )
+  }
 
   return (
+    <>
+    <p className="count small muted">{songs.length} 首</p>
     <ul className="song-list">
       {songs.map((s) => (
         <li key={s.id}>
           <Link to={`/song/${s.id}`} className="song-row">
-            <Artwork url={s.artwork_url} size={64} />
+            <Artwork url={s.artwork_url} size={56} />
             <div className="song-meta">
-              <strong>{s.title}</strong>
-              <span className="muted">{s.artist}</span>
-              <span className="muted small">
-                {[s.album, s.release_year].filter(Boolean).join(' · ')}
+              <strong className="song-title">{s.title}</strong>
+              <span className="muted small">{[s.artist, s.release_year].filter(Boolean).join(' · ')}</span>
+              <span className="scores">
+                {(['dam', 'joysound'] as const).map((b) => {
+                  const best = bestBySong.get(s.id)?.[b]
+                  return best ? (
+                    <span key={b} className="score-tag" title={best.system}>
+                      <span className="score-brand">{BRAND_LABEL[b]}</span> {best.score.toFixed(3)}
+                    </span>
+                  ) : null
+                })}
               </span>
             </div>
-            <div className="song-side">
-              <span className="chip">Key {formatKey(s.key_shift)}</span>
-              {(bestBySong.get(s.id) ?? []).slice(0, 2).map((b) => (
-                <span key={b.scoring_system_id} className="chip score" title={systemName.get(b.scoring_system_id)}>
-                  {b.best_score.toFixed(3)}
-                </span>
-              ))}
-            </div>
+            <KeyBadge shift={s.key_shift} />
           </Link>
         </li>
       ))}
     </ul>
+    </>
   )
 }

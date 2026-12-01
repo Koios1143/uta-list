@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { fetchSongDetail, saveSong } from '../api'
 import Artwork from '../components/Artwork'
+import Icon from '../components/Icon'
 import KeyStepper from '../components/KeyStepper'
 import { searchItunes, trackToDraft, type ItunesTrack } from '../lib/itunes'
 import { fetchLyrics } from '../lib/lyrics'
@@ -61,8 +62,14 @@ function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
 
   return (
     <>
-      <ItunesPicker onPick={pickTrack} />
-      <form className="card form" onSubmit={submit}>
+      <div className="page-head">
+        <button type="button" className="icon-button" aria-label="返回" onClick={() => navigate(-1)}>
+          <Icon name="back" />
+        </button>
+        <h1>{id ? '編輯歌曲' : '新增歌曲'}</h1>
+      </div>
+      <ItunesPicker onPick={pickTrack} editing={Boolean(id)} />
+      <form id="song-form" className="card form" onSubmit={submit}>
         <div className="form-head">
           <Artwork url={draft.artwork_url} size={96} />
           <div className="grow">
@@ -137,16 +144,16 @@ function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
           <textarea rows={3} value={draft.notes} onChange={(e) => set('notes', e.target.value)} />
         </label>
         {error && <p className="error">{error}</p>}
-        <div className="row end">
-          <button type="button" onClick={() => navigate(-1)}>取消</button>
-          <button className="primary" disabled={busy}>{busy ? '儲存中…' : '儲存'}</button>
-        </div>
       </form>
+      <div className="action-bar">
+        <button type="button" onClick={() => navigate(-1)}>取消</button>
+        <button form="song-form" className="primary" disabled={busy}>{busy ? '儲存中…' : '儲存'}</button>
+      </div>
     </>
   )
 }
 
-function ItunesPicker({ onPick }: { onPick: (t: ItunesTrack) => void }) {
+function ItunesPicker({ onPick, editing }: { onPick: (t: ItunesTrack) => void; editing: boolean }) {
   const [term, setTerm] = useState('')
   const [results, setResults] = useState<ItunesTrack[]>([])
   const [status, setStatus] = useState<string | null>(null)
@@ -175,12 +182,16 @@ function ItunesPicker({ onPick }: { onPick: (t: ItunesTrack) => void }) {
 
   return (
     <section className="card picker">
-      <input
-        type="search"
-        placeholder="從 Apple Music 搜尋自動帶入（歌名 + 歌手）"
-        value={term}
-        onChange={(e) => setTerm(e.target.value)}
-      />
+      <label className="search">
+        <Icon name="search" />
+        <input
+          type="search"
+          aria-label="從 Apple Music 搜尋"
+          placeholder={editing ? '重新從 Apple Music 帶入資料' : '輸入歌名、歌手，自動帶入資料'}
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+        />
+      </label>
       {active && status && <p className="muted small">{status}</p>}
       {active && results.length > 0 && (
         <ul className="picker-results">

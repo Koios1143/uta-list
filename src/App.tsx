@@ -4,6 +4,7 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { fetchCatalog } from './api'
 import { authRedirect, supabase } from './lib/supabase'
 import { useLoad } from './lib/useLoad'
+import Icon from './components/Icon'
 import Login from './pages/Login'
 import SetPassword from './pages/SetPassword'
 import SongDetailPage from './pages/SongDetail'
@@ -23,7 +24,7 @@ export default function App() {
     return () => data.subscription.unsubscribe()
   }, [])
 
-  if (session === undefined) return <p className="center muted">載入中…</p>
+  if (session === undefined) return null
   if (session === null) return <Login initialError={authRedirect.error} />
   if (recovering) return <SetPassword onDone={() => setRecovering(false)} />
   return <SignedIn userId={session.user.id} />
@@ -32,16 +33,20 @@ export default function App() {
 function SignedIn({ userId }: { userId: string }) {
   const [catalog] = useLoad(fetchCatalog, [userId])
   const { pathname } = useLocation()
-  const editing = pathname === '/new' || pathname.endsWith('/edit')
+  const onList = pathname === '/'
 
   return (
     <>
       <header className="topbar">
-        <Link to="/" className="brand">歌リスト</Link>
-        <button className="link" onClick={() => confirm('確定要登出嗎？') && supabase.auth.signOut()}>登出</button>
+        <Link to="/" className="brand">
+          <img src="/favicon.svg" alt="" width="28" height="28" /> 歌リスト
+        </Link>
+        <button className="icon-button labelled" onClick={() => confirm('確定要登出嗎？') && supabase.auth.signOut()}>
+          <Icon name="logout" size={18} /> 登出
+        </button>
       </header>
       <main>
-        {catalog.state === 'loading' && <p className="muted">載入中…</p>}
+        {catalog.state === 'loading' && <div className="card skeleton" aria-busy="true" aria-label="載入中" />}
         {catalog.state === 'error' && <p className="error">{catalog.message}</p>}
         {catalog.state === 'ready' && (
           <Routes>
@@ -53,11 +58,9 @@ function SignedIn({ userId }: { userId: string }) {
           </Routes>
         )}
       </main>
-      {!editing && (
+      {onList && (
         <Link to="/new" className="fab" aria-label="新增歌曲">
-          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-          </svg>
+          <Icon name="plus" size={28} />
         </Link>
       )}
     </>
