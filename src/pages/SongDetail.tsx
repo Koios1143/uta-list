@@ -10,10 +10,11 @@ import {
   type SongDetail,
 } from '../api'
 import Artwork from '../components/Artwork'
+import KeyStepper from '../components/KeyStepper'
 import ScoreTrend from '../components/ScoreTrend'
 import { karaokeSearchUrl } from '../lib/karaokeLinks'
 import { useLoad } from '../lib/useLoad'
-import { BRAND_LABEL, formatKey, type AvailabilityStatus, type ScoreEntry } from '../types'
+import { BRAND_LABEL, formatKey, type AvailabilityStatus, type Brand, type ScoreEntry } from '../types'
 
 export default function SongDetailPage({ catalog }: { catalog: Catalog }) {
   const { id } = useParams()
@@ -37,6 +38,7 @@ function Detail({ detail, catalog, reload }: { detail: SongDetail; catalog: Cata
   return (
     <>
       <section className="card hero">
+        <Link className="edit-button" to={`/song/${song.id}/edit`} aria-label="編輯歌曲">✎ 編輯</Link>
         <Artwork url={song.artwork_url} size={140} />
         <div className="grow">
           <h1>{song.title}</h1>
@@ -68,12 +70,18 @@ function Detail({ detail, catalog, reload }: { detail: SongDetail; catalog: Cata
         </section>
       )}
 
+      {song.lyrics && (
+        <details className="card lyrics">
+          <summary>歌詞</summary>
+          <p className="pre">{song.lyrics}</p>
+        </details>
+      )}
+
       <AvailabilityPanel detail={detail} catalog={catalog} reload={reload} />
       <ScoresPanel detail={detail} catalog={catalog} reload={reload} />
 
       <div className="row end">
-        <button className="danger" onClick={remove}>刪除</button>
-        <Link className="button" to={`/song/${song.id}/edit`}>編輯</Link>
+        <button className="danger" onClick={remove}>刪除這首歌</button>
       </div>
     </>
   )
@@ -129,7 +137,6 @@ function AvailabilityPanel({ detail, catalog, reload }: { detail: SongDetail; ca
 }
 
 function ScoresPanel({ detail, catalog, reload }: { detail: SongDetail; catalog: Catalog; reload: () => void }) {
-  const machineName = new Map(catalog.machines.map((m) => [m.id, m.name]))
   const bySystem = new Map<number, ScoreEntry[]>()
   for (const s of detail.scores) bySystem.set(s.scoring_system_id, [...(bySystem.get(s.scoring_system_id) ?? []), s])
 
@@ -161,9 +168,7 @@ function ScoresPanel({ detail, catalog, reload }: { detail: SongDetail; catalog:
                     <span className="small muted">{e.sung_at}</span>
                     <span className="score-num">{e.score.toFixed(3)}</span>
                     <span className="small">Key {formatKey(e.key_shift)}</span>
-                    <span className="small muted grow">
-                      {[e.machine_id ? machineName.get(e.machine_id) : null, e.memo].filter(Boolean).join(' · ')}
-                    </span>
+                    <span className="small muted grow">{e.memo}</span>
                     <button className="link small" onClick={() => remove(e.id)}>✕</button>
                   </li>
                 ))}
@@ -177,17 +182,22 @@ function ScoresPanel({ detail, catalog, reload }: { detail: SongDetail; catalog:
 }
 
 function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalog: Catalog; onAdded: () => void }) {
-  const last = detail.scores.at(-1)
-  const [systemId, setSystemId] = useState(last?.scoring_system_id ?? catalog.scoringSystems[0]?.id ?? 0)
-  const [machineId, setMachineId] = useState<number | null>(last?.machine_id ?? null)
+  const lastSystem = catalog.scoringSystems.find((s) => s.id === detail.scores.at(-1)?.scoring_system_id)
+  const [brand, setBrand] = useState<Brand>(lastSystem?.brand ?? 'dam')
+  const systems = catalog.scoringSystems.filter((s) => s.brand === brand)
+  const [systemId, setSystemId] = useState(lastSystem?.id ?? systems[0]?.id ?? 0)
   const [score, setScore] = useState('')
   const [keyShift, setKeyShift] = useState(detail.song.key_shift)
   const [sungAt, setSungAt] = useState(() => new Date().toLocaleDateString('sv'))
   const [memo, setMemo] = useState('')
   const [error, setError] = useState<string | null>(null)
 
-  const system = catalog.scoringSystems.find((s) => s.id === systemId)
-  const machines = catalog.machines.filter((m) => m.brand === system?.brand)
+  const system = systems.find((s) => s.id === systemId)
+
+  function chooseBrand(next: Brand) {
+    setBrand(next)
+    setSystemId(catalog.scoringSystems.find((s) => s.brand === next)?.id ?? 0)
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -201,7 +211,6 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
       await addScore({
         song_id: detail.song.id,
         scoring_system_id: system.id,
-        machine_id: machines.some((m) => m.id === machineId) ? machineId : null,
         score: value,
         key_shift: keyShift,
         sung_at: sungAt,
@@ -218,19 +227,18 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
   return (
     <form className="add-score" onSubmit={submit}>
       <h3>新增分數</h3>
-      <div className="row wrap">
-        <select value={systemId} onChange={(e) => setSystemId(Number(e.target.value))}>
-          {catalog.scoringSystems.map((s) => (
-            <option key={s.id} value={s.id}>{BRAND_LABEL[s.brand]} {s.name}</option>
-          ))}
-        </select>
-        <select value={machineId ?? ''} onChange={(e) => setMachineId(e.target.value ? Number(e.target.value) : null)}>
-          <option value="">機種（可略）</option>
-          {machines.map((m) => (
-            <option key={m.id} value={m.id}>{m.name}</option>
-          ))}
-        </select>
+      <div className="segmented brand-picker">
+        {(['dam', 'joysound'] as const).map((b) => (
+          <button key={b} type="button" className={brand === b ? 'on' : ''} onClick={() => chooseBrand(b)}>
+            {BRAND_LABEL[b]}
+          </button>
+        ))}
       </div>
+      <select value={systemId} onChange={(e) => setSystemId(Number(e.target.value))}>
+        {systems.map((s) => (
+          <option key={s.id} value={s.id}>{s.name}</option>
+        ))}
+      </select>
       <div className="row wrap">
         <input
           className="narrow"
@@ -242,15 +250,11 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
           onChange={(e) => setScore(e.target.value)}
           required
         />
-        <label className="inline">
-          Key
-          <select value={keyShift} onChange={(e) => setKeyShift(Number(e.target.value))}>
-            {Array.from({ length: 15 }, (_, i) => i - 7).map((k) => (
-              <option key={k} value={k}>{formatKey(k)}</option>
-            ))}
-          </select>
-        </label>
         <input type="date" value={sungAt} onChange={(e) => setSungAt(e.target.value)} required />
+      </div>
+      <div className="row">
+        <span className="field-label">Key</span>
+        <KeyStepper value={keyShift} onChange={setKeyShift} />
       </div>
       <input placeholder="備註（可略）" value={memo} onChange={(e) => setMemo(e.target.value)} />
       {error && <p className="error">{error}</p>}

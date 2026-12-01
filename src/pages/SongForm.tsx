@@ -2,9 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { fetchSongDetail, saveSong } from '../api'
 import Artwork from '../components/Artwork'
+import KeyStepper from '../components/KeyStepper'
 import { searchItunes, trackToDraft, type ItunesTrack } from '../lib/itunes'
+import { fetchLyrics } from '../lib/lyrics'
 import { useLoad } from '../lib/useLoad'
-import { emptySongDraft, formatKey, type SongDraft } from '../types'
+import { emptySongDraft, type SongDraft } from '../types'
 
 export default function SongForm() {
   const { id } = useParams()
@@ -22,8 +24,26 @@ function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
   const [tagsText, setTagsText] = useState(initial.tags.join(', '))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [lyricsStatus, setLyricsStatus] = useState<string | null>(null)
 
   const set = <K extends keyof SongDraft>(k: K, v: SongDraft[K]) => setDraft((d) => ({ ...d, [k]: v }))
+
+  async function loadLyrics(title: string, artist: string, durationSec: number | null) {
+    if (!title.trim()) return
+    setLyricsStatus('抓取歌詞中…')
+    try {
+      const lyrics = await fetchLyrics(title, artist, durationSec)
+      if (lyrics) setDraft((d) => ({ ...d, lyrics }))
+      setLyricsStatus(lyrics ? null : '找不到歌詞，可以自己貼上')
+    } catch (err) {
+      setLyricsStatus((err as Error).message)
+    }
+  }
+
+  function pickTrack(t: ItunesTrack) {
+    setDraft((d) => trackToDraft(t, d))
+    if (!draft.lyrics.trim()) loadLyrics(t.trackName, t.artistName, t.durationSec)
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -41,7 +61,7 @@ function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
 
   return (
     <>
-      <ItunesPicker onPick={(t) => setDraft((d) => trackToDraft(t, d))} />
+      <ItunesPicker onPick={pickTrack} />
       <form className="card form" onSubmit={submit}>
         <div className="form-head">
           <Artwork url={draft.artwork_url} size={96} />
@@ -71,17 +91,10 @@ function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
             />
           </label>
         </div>
-        <label>
-          適合的 Key：<strong>{formatKey(draft.key_shift)}</strong>
-          <input
-            type="range"
-            min={-7}
-            max={7}
-            step={1}
-            value={draft.key_shift}
-            onChange={(e) => set('key_shift', Number(e.target.value))}
-          />
-        </label>
+        <div className="field">
+          <span className="field-label">適合的 Key</span>
+          <KeyStepper value={draft.key_shift} onChange={(v) => set('key_shift', v)} />
+        </div>
         <label>
           Key 備註
           <input
@@ -98,6 +111,23 @@ function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
           記得的歌詞片段
           <input value={draft.lyrics_hint} onChange={(e) => set('lyrics_hint', e.target.value)} />
         </label>
+        <div className="field">
+          <div className="row between">
+            <span className="field-label">歌詞</span>
+            <button
+              type="button"
+              className="link small"
+              onClick={() => {
+                if (draft.lyrics && !confirm('要用抓到的歌詞取代目前的內容嗎？')) return
+                loadLyrics(draft.title, draft.artist, draft.duration_sec)
+              }}
+            >
+              {draft.lyrics ? '重新抓取' : '自動抓取'}
+            </button>
+          </div>
+          <textarea rows={6} value={draft.lyrics} onChange={(e) => set('lyrics', e.target.value)} />
+          {lyricsStatus && <p className="muted small">{lyricsStatus}</p>}
+        </div>
         <label>
           YouTube 連結（前奏複習用）
           <input type="url" value={draft.youtube_url ?? ''} onChange={(e) => set('youtube_url', e.target.value || null)} />

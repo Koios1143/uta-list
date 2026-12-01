@@ -27,7 +27,7 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); }
-main { max-width: 720px; margin: 0 auto; padding: 12px 16px 24px; }
+main { max-width: 720px; margin: 0 auto; padding: 12px 16px calc(env(safe-area-inset-bottom) + 96px); }
 h1 { font-size: 1.4rem; margin: 0 0 4px; }
 h2 { font-size: 1.05rem; margin: 0 0 8px; }
 h3 { font-size: 0.95rem; margin: 16px 0 8px; }
@@ -41,7 +41,39 @@ a { color: var(--accent); }
   background: var(--surface); border-bottom: 1px solid var(--border);
 }
 .brand { font-weight: 700; font-size: 1.15rem; color: var(--text); text-decoration: none; }
-.footer { text-align: center; padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px); }
+.fab {
+  position: fixed; z-index: 2;
+  right: calc(env(safe-area-inset-right) + 20px); bottom: calc(env(safe-area-inset-bottom) + 20px);
+  width: 60px; height: 60px; border-radius: 50%;
+  display: grid; place-items: center;
+  color: var(--accent); background: var(--surface); border: 2px solid var(--accent);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+}
+.fab:active { transform: scale(0.94); }
+
+.field { margin-bottom: 10px; }
+.field-label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+.row > .field-label { margin: 0; }
+.field textarea { margin-top: 4px; }
+
+.stepper { display: inline-flex; align-items: stretch; }
+.stepper button { min-width: 48px; min-height: 44px; font-size: 1.2rem; border-radius: 0; margin-left: -1px; }
+.stepper button:first-child { border-radius: 10px 0 0 10px; margin-left: 0; }
+.stepper button:last-child { border-radius: 0 10px 10px 0; }
+.stepper .stepper-value { min-width: 72px; font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.hero { position: relative; }
+.edit-button {
+  position: absolute; top: 10px; right: 10px;
+  font-size: 0.85rem; padding: 4px 12px; min-height: 32px;
+  border: 1px solid var(--border); border-radius: 999px; text-decoration: none; color: var(--text);
+}
+.lyrics summary { cursor: pointer; font-weight: 700; }
+.lyrics p { margin-top: 10px; line-height: 1.9; }
+
+.brand-picker { display: flex; }
+.brand-picker button { flex: 1; }
+.segmented .on:not(.yes):not(.no):not(.unknown) { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
 .card {
   background: var(--surface); border: 1px solid var(--border);

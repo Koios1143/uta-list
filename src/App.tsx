@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { fetchCatalog } from './api'
 import { authRedirect, supabase } from './lib/supabase'
 import { useLoad } from './lib/useLoad'
@@ -31,12 +31,14 @@ export default function App() {
 
 function SignedIn({ userId }: { userId: string }) {
   const [catalog] = useLoad(fetchCatalog, [userId])
+  const { pathname } = useLocation()
+  const editing = pathname === '/new' || pathname.endsWith('/edit')
 
   return (
     <>
       <header className="topbar">
         <Link to="/" className="brand">歌リスト</Link>
-        <Link to="/new" className="button primary">＋ 新增</Link>
+        <button className="link" onClick={() => confirm('確定要登出嗎？') && supabase.auth.signOut()}>登出</button>
       </header>
       <main>
         {catalog.state === 'loading' && <p className="muted">載入中…</p>}
@@ -51,9 +53,13 @@ function SignedIn({ userId }: { userId: string }) {
           </Routes>
         )}
       </main>
-      <footer className="footer">
-        <button className="link" onClick={() => supabase.auth.signOut()}>登出</button>
-      </footer>
+      {!editing && (
+        <Link to="/new" className="fab" aria-label="新增歌曲">
+          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+          </svg>
+        </Link>
+      )}
     </>
   )
 }

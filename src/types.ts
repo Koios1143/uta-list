@@ -32,6 +32,8 @@ export interface Song {
   key_note: string
   tags: string[]
   lyrics_hint: string
+  lyrics: string
+  duration_sec: number | null
   notes: string
   created_at: string
 }
@@ -49,7 +51,6 @@ export interface ScoreEntry {
   id: string
   song_id: string
   scoring_system_id: number
-  machine_id: number | null
   score: number
   key_shift: number
   sung_at: string
@@ -64,6 +65,8 @@ export interface BestScore {
   best_score: number
   times_sung: number
 }
+
+export const KEY_RANGE = 7
 
 export function formatKey(shift: number): string {
   if (shift === 0) return '原調'
@@ -84,6 +87,8 @@ export function emptySongDraft(): SongDraft {
     key_note: '',
     tags: [],
     lyrics_hint: '',
+    lyrics: '',
+    duration_sec: null,
     notes: '',
   }
 }

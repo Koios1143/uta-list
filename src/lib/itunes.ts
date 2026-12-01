@@ -8,6 +8,7 @@ export interface ItunesTrack {
   releaseYear: number | null
   artworkUrl: string | null
   previewUrl: string | null
+  durationSec: number | null
 }
 
 interface RawTrack {
@@ -18,6 +19,7 @@ interface RawTrack {
   releaseDate?: unknown
   artworkUrl100?: unknown
   previewUrl?: unknown
+  trackTimeMillis?: unknown
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
@@ -35,6 +37,7 @@ function parseTrack(raw: RawTrack): ItunesTrack | null {
     releaseYear: release ? new Date(release).getFullYear() : null,
     artworkUrl: artwork ? artwork.replace('100x100bb', '600x600bb') : null,
     previewUrl: str(raw.previewUrl),
+    durationSec: typeof raw.trackTimeMillis === 'number' ? Math.round(raw.trackTimeMillis / 1000) : null,
   }
 }
 
@@ -64,5 +67,6 @@ export function trackToDraft(t: ItunesTrack, base: SongDraft): SongDraft {
     artwork_url: t.artworkUrl,
     preview_url: t.previewUrl,
     itunes_track_id: t.trackId,
+    duration_sec: t.durationSec,
   }
 }

@@ -104,7 +104,7 @@ function Results(props: { index: SongIndex; catalog: Catalog; query: string; fil
     }
     const matchesQuery = (s: Song) =>
       !q ||
-      normalize([s.title, s.artist, s.album, s.tags.join(' '), s.lyrics_hint, s.notes].join('\n')).includes(q)
+      normalize([s.title, s.artist, s.album, s.tags.join(' '), s.lyrics_hint, s.lyrics, s.notes].join('\n')).includes(q)
     return index.songs.filter((s) => matchesFilter(s) && matchesQuery(s)).sort(SORTERS[sort])
   }, [index, query, filter, sort, availableOn, machineBrand])
 
