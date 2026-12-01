@@ -5,7 +5,7 @@ import { normalize } from './normalize'
 export type BrandLookup =
   | { status: 'found'; url: string; title: string; artist: string; models: string[] }
   // candidates：官網搜尋結果的筆數。0 代表頁面沒有任何結果（可能被擋），>0 代表有結果但名稱對不上。
-  | { status: 'not_found'; candidates: number; debug?: string }
+  | { status: 'not_found'; candidates: number }
   | { status: 'error'; message: string }
 
 export interface KaraokeLookup {

@@ -200,7 +200,6 @@ function AvailabilityPanel({ detail, catalog }: { detail: SongDetail; catalog: C
               </a>
             </div>
             {result && result.status !== 'found' && <p className="small muted">{describeLookup(brand, result)}</p>}
-          {result?.status === 'not_found' && result.debug && <pre className="lookup-debug">{result.debug}</pre>}
             {catalog.machines
               .filter((m) => m.brand === brand)
               .map((m) => {
