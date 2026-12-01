@@ -31,3 +31,7 @@ dist-ssr
 # supabase local
 supabase/.branches
 supabase/.temp
+
+# Cloudflare Pages Functions local secrets
+.dev.vars
+.wrangler

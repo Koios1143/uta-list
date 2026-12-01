@@ -1,0 +1,49 @@
+// GET /api/karaoke?title=…&artist=… → 這首歌在 DAM 與 JOYSOUND 的收錄機種。
+// 只給登入歌單的使用者用（檢查 Supabase access token），避免變成任何人都能用的代理。
+import type { KaraokeLookup } from '../../src/lib/karaoke'
+import { lookupDam, lookupJoysound } from '../_lib/karaoke'
+
+interface Env {
+  VITE_SUPABASE_URL?: string
+  VITE_SUPABASE_ANON_KEY?: string
+}
+
+const CACHE_SECONDS = 24 * 60 * 60
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } })
+
+async function signedIn(request: Request, env: Env): Promise<boolean> {
+  const auth = request.headers.get('Authorization')
+  if (!auth?.startsWith('Bearer ') || !env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) return false
+  const res = await fetch(`${env.VITE_SUPABASE_URL}/auth/v1/user`, {
+    headers: { Authorization: auth, apikey: env.VITE_SUPABASE_ANON_KEY },
+  })
+  return res.ok
+}
+
+export async function onRequestGet({ request, env }: { request: Request; env: Env }): Promise<Response> {
+  if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) {
+    return json({ error: 'Cloudflare Pages 缺少 VITE_SUPABASE_URL 或 VITE_SUPABASE_ANON_KEY 環境變數' }, 500)
+  }
+  if (!(await signedIn(request, env))) return json({ error: '請先登入' }, 401)
+
+  const params = new URL(request.url).searchParams
+  const title = params.get('title')?.trim() ?? ''
+  const artist = params.get('artist')?.trim() ?? ''
+  if (!title) return json({ error: '缺少歌名' }, 400)
+
+  // 快取鍵不含使用者資訊，同一首歌一天內只向官網查一次。
+  const cache = (globalThis.caches as unknown as { default?: Cache } | undefined)?.default
+  const key = new Request(`https://cache.uta-list.internal/karaoke?${new URLSearchParams({ title, artist })}`)
+  const hit = await cache?.match(key)
+  if (hit) return hit
+
+  const [dam, joysound] = await Promise.all([lookupDam(title, artist), lookupJoysound(title, artist)])
+  const body: KaraokeLookup = { dam, joysound }
+  const res = json(body)
+  if (dam.status !== 'error' && joysound.status !== 'error') {
+    await cache?.put(key, new Response(res.clone().body, { headers: { ...Object.fromEntries(res.headers), 'Cache-Control': `max-age=${CACHE_SECONDS}` } }))
+  }
+  return res
+}

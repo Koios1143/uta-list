@@ -108,6 +108,14 @@ export async function setAvailability(
   if (error) throw new Error(error.message)
 }
 
+export async function setAvailabilityMany(songId: string, statuses: Map<number, AvailabilityStatus>): Promise<void> {
+  if (statuses.size === 0) return
+  const checked_at = new Date().toISOString()
+  const rows = [...statuses].map(([machine_id, status]) => ({ song_id: songId, machine_id, status, checked_at }))
+  const { error } = await supabase.from('availability').upsert(rows)
+  if (error) throw new Error(error.message)
+}
+
 export async function addScore(draft: ScoreDraft): Promise<void> {
   const { error } = await supabase.from('score_entries').insert(draft)
   if (error) throw new Error(error.message)

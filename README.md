@@ -8,9 +8,10 @@
 
 ## 功能
 
-- 新增歌曲時從 Apple Music 搜尋，自動帶入封面、歌手、專輯、年份、30 秒試聽
-- 每首歌記錄適合的 Key、Key 備註、標籤、記得的歌詞片段、YouTube 連結
-- 每個機種標記收錄狀況（有／無／未確認），並提供 JOYSOUND、DAM 官網搜尋連結
+- 新增歌曲時從 Apple Music 搜尋（找不到時改用 MusicBrainz），自動帶入封面、歌手、專輯、年份、試聽、歌詞
+- 從歌曲頁打開歌手或專輯的歌曲清單，一鍵加入
+- 每首歌記錄適合的 Key、標籤、備註
+- 新增歌曲時自動向 DAM、JOYSOUND 官網查詢各機種收錄狀況（有／無／未確認），也可以手動標記
 - 依機種或品牌篩選；搜尋不分全形半形、大小寫、平假名片假名
 - 分數依評分方案分組，顯示最高分與趨勢圖
 
@@ -35,7 +36,8 @@ anon key 本來就會出現在前端，可以公開。資料安全靠 RLS：每�
 1. 把這個 repo push 到 GitHub。
 2. Cloudflare Dashboard → **Workers & Pages → Create → Pages → Connect to Git**，選這個 repo。
 3. Build command 填 `npm run build`，Build output directory 填 `dist`。
-4. Environment variables 加上 `VITE_SUPABASE_URL` 與 `VITE_SUPABASE_ANON_KEY`。
+4. Environment variables 加上 `VITE_SUPABASE_URL` 與 `VITE_SUPABASE_ANON_KEY`，Production 與 Preview 都要設。
+   除了建置前端，`functions/api/karaoke.ts`（查詢 DAM／JOYSOUND 收錄機種）也用這兩個值確認呼叫的人已登入。
 5. 部署完成後會拿到 `https://<專案名>.pages.dev`。
 
 Vercel 或 Netlify 的設定方式相同。路由使用 hash（`/#/song/...`），不需要另外設定 SPA fallback。
@@ -66,6 +68,13 @@ npm install
 npx supabase start          # 起本機 Supabase，自動套用 migrations
 cp .env.example .env.local  # 填入 start 輸出的 API_URL 與 PUBLISHABLE_KEY
 npm run dev
+```
+
+要在本機測試收錄機種自動查詢（`/api/karaoke`），另開一個終端機：
+
+```sh
+cp .env.local .dev.vars     # wrangler 從這裡讀環境變數
+npm run build && npm run dev:functions   # 在 8788 執行 Pages Functions，npm run dev 會把 /api 轉過去
 ```
 
 本機測試帳號可以在 `npx supabase start` 印出的 Studio 建立，或呼叫 Auth admin API。

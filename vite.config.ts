@@ -3,6 +3,8 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  // 本機開發時 /api 由 `npm run dev:functions`（wrangler pages dev）處理。
+  server: { proxy: { '/api': 'http://127.0.0.1:8788' } },
   plugins: [
     react(),
     VitePWA({

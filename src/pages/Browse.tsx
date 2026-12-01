@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { fetchSongKeys, saveSong, updateSong, type SongKey } from '../api'
 import Artwork from '../components/Artwork'
 import Icon from '../components/Icon'
+import { autoCheckAvailability } from '../lib/karaokeAvailability'
 import { fetchLyrics } from '../lib/lyrics'
 import { browseTracks } from '../lib/music'
 import { normalize } from '../lib/normalize'
@@ -47,10 +48,11 @@ export default function Browse() {
     try {
       const song = await saveSong(trackToDraft(t, emptySongDraft()))
       mark(t.key, { state: 'added', id: song.id })
-      // 歌詞在背景補上，不讓使用者等。
+      // 歌詞與 DAM／JOYSOUND 收錄機種在背景補上，不讓使用者等。
       fetchLyrics(t.title, t.artist, t.durationSec)
         .then((lyrics) => (lyrics ? updateSong(song.id, { lyrics }) : undefined))
         .catch(() => {})
+      autoCheckAvailability(song).catch(() => {})
     } catch (err) {
       mark(t.key, { state: 'error', message: (err as Error).message })
     }

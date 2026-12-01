@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   addScore,
@@ -15,7 +15,9 @@ import { browsePath } from '../lib/browse'
 import KeyBadge from '../components/KeyBadge'
 import KeyStepper from '../components/KeyStepper'
 import ScoreTrend from '../components/ScoreTrend'
+import { autoCheckAvailability, describeLookup } from '../lib/karaokeAvailability'
 import { karaokeSearchUrl } from '../lib/karaokeLinks'
+import type { KaraokeLookup } from '../lib/karaoke'
 import { useLoad } from '../lib/useLoad'
 import { BRAND_LABEL, formatKey, type AvailabilityStatus, type Brand, type ScoreEntry } from '../types'
 
@@ -107,11 +109,37 @@ function Detail({ detail, catalog, reload }: { detail: SongDetail; catalog: Cata
 
 const STATUS_LABEL: Record<AvailabilityStatus, string> = { yes: '有', no: '無', unknown: '未確認' }
 
+type AutoState = { state: 'idle' } | { state: 'checking' } | { state: 'done'; lookup: KaraokeLookup } | { state: 'error'; message: string }
+
 function AvailabilityPanel({ detail, catalog }: { detail: SongDetail; catalog: Catalog }) {
   const { song } = detail
   // 先更新畫面再寫入，點選時不用等伺服器；失敗時還原。
   const [statusOf, setStatusOf] = useState(() => new Map(detail.availability.map((a) => [a.machine_id, a.status])))
   const [error, setError] = useState<string | null>(null)
+  // 還沒有任何收錄紀錄的歌（剛新增或舊歌）打開時自動向官網查詢一次。
+  const [auto, setAuto] = useState<AutoState>(() =>
+    detail.availability.length === 0 ? { state: 'checking' } : { state: 'idle' },
+  )
+
+  function check() {
+    return autoCheckAvailability(song).then(
+      ({ lookup, statuses }) => {
+        setStatusOf((prev) => new Map([...prev, ...statuses]))
+        setAuto({ state: 'done', lookup })
+      },
+      (err: Error) => setAuto({ state: 'error', message: err.message }),
+    )
+  }
+
+  function recheck() {
+    setAuto({ state: 'checking' })
+    check()
+  }
+
+  useEffect(() => {
+    if (detail.availability.length === 0) check()
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在打開歌曲時判斷一次
+  }, [])
 
   async function update(machineId: number, status: AvailabilityStatus) {
     const previous = statusOf
@@ -138,48 +166,63 @@ function AvailabilityPanel({ detail, catalog }: { detail: SongDetail; catalog: C
     <details className="card disclosure">
       <summary>
         <h2>收錄狀況</h2>
-        <span className="small muted summary-text">{summary}</span>
+        <span className="small muted summary-text">{auto.state === 'checking' ? '正在查詢官網…' : summary}</span>
         <Icon name="chevron" />
       </summary>
       {error && <p className="error">{error}</p>}
-      {(['dam', 'joysound'] as const).map((brand) => (
-        <div key={brand} className="brand-block">
-          <div className="row between">
-            <strong>{BRAND_LABEL[brand]}</strong>
-            <a
-              className="text-link"
-              href={karaokeSearchUrl(brand, song.title, song.artist)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              到官網查詢 <Icon name="external" size={14} />
-            </a>
-          </div>
-          {catalog.machines
-            .filter((m) => m.brand === brand)
-            .map((m) => {
-              const current = statusOf.get(m.id) ?? 'unknown'
-              return (
-                <div key={m.id} className="machine-row">
-                  <span>{m.name}</span>
-                  <div className="segmented" role="group" aria-label={`${m.name} 收錄狀況`}>
-                    {(['yes', 'no', 'unknown'] as const).map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        aria-pressed={current === s}
-                        className={s}
-                        onClick={() => current !== s && update(m.id, s)}
-                      >
-                        {s === 'unknown' ? '?' : STATUS_LABEL[s]}
-                      </button>
-                    ))}
+      <div className="row between auto-check">
+        <span className="small muted" aria-live="polite">
+          {auto.state === 'checking' && '正在查詢 DAM 與 JOYSOUND 官網…'}
+          {auto.state === 'error' && <span className="error">{auto.message}</span>}
+          {auto.state === 'done' && '已依官網結果更新'}
+          {auto.state === 'idle' && '可以手動標記，或重新向官網查詢'}
+        </span>
+        <button type="button" className="ghost" disabled={auto.state === 'checking'} onClick={recheck}>
+          重新查詢官網
+        </button>
+      </div>
+      {(['dam', 'joysound'] as const).map((brand) => {
+        const result = auto.state === 'done' ? auto.lookup[brand] : null
+        return (
+          <div key={brand} className="brand-block">
+            <div className="row between">
+              <strong>{BRAND_LABEL[brand]}</strong>
+              <a
+                className="text-link"
+                href={result?.status === 'found' ? result.url : karaokeSearchUrl(brand, song.title, song.artist)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {result?.status === 'found' ? '官網歌曲頁' : '到官網查詢'} <Icon name="external" size={14} />
+              </a>
+            </div>
+            {result && result.status !== 'found' && <p className="small muted">{describeLookup(brand, result)}</p>}
+            {catalog.machines
+              .filter((m) => m.brand === brand)
+              .map((m) => {
+                const current = statusOf.get(m.id) ?? 'unknown'
+                return (
+                  <div key={m.id} className="machine-row">
+                    <span>{m.name}</span>
+                    <div className="segmented" role="group" aria-label={`${m.name} 收錄狀況`}>
+                      {(['yes', 'no', 'unknown'] as const).map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          aria-pressed={current === s}
+                          className={s}
+                          onClick={() => current !== s && update(m.id, s)}
+                        >
+                          {s === 'unknown' ? '?' : STATUS_LABEL[s]}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )
-            })}
-        </div>
-      ))}
+                )
+              })}
+          </div>
+        )
+      })}
     </details>
   )
 }

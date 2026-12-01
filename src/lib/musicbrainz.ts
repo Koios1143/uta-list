@@ -42,7 +42,7 @@ interface RawReleaseDetail extends RawRelease {
 
 const API = 'https://musicbrainz.org/ws/2/'
 const GAP_MS = 1100
-const VARIANT = /live|ライブ|remix|instrumental|acoustic|ver\.|version|karaoke|カラオケ|off vocal|sped up|anime edit|tv size/i
+const VARIANT = /live|ライブ|remix|instrumental|acoustic|ver\.|version|karaoke|カラオケ|off vocal|sped up|anime edit|tv size|first take/i
 
 let queue: Promise<void> = Promise.resolve()
 let nextAt = 0
@@ -146,10 +146,17 @@ async function findArtistId(name: string): Promise<string | null> {
 async function artistTracks(name: string): Promise<Track[]> {
   const artistId = await findArtistId(name)
   if (!artistId) return []
-  const { recordings = [] } = await get<{ recordings?: RawRecording[] }>('recording', {
-    query: `arid:${artistId} AND video:false AND status:official AND NOT secondarytype:live`,
-    limit: '100',
-  })
+  // 同分結果的順序每次查詢都可能不同，只取第一頁會隨機漏歌，所以依 count 取完（最多 3 頁）。
+  const recordings: RawRecording[] = []
+  for (let offset = 0; offset < 300; offset += 100) {
+    const page = await get<{ count?: number; recordings?: RawRecording[] }>('recording', {
+      query: `arid:${artistId} AND video:false AND status:official AND NOT secondarytype:live`,
+      limit: '100',
+      offset: String(offset),
+    })
+    recordings.push(...(page.recordings ?? []))
+    if (offset + 100 >= (page.count ?? 0)) break
+  }
   const tracks = dedupe(recordings.filter((r) => !isVariant(r)).map(fromRecording))
   // MusicBrainz 沒有熱門度，改成新歌在前。
   return tracks.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate))
