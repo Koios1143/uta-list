@@ -43,7 +43,7 @@ export async function searchItunes(term: string, signal?: AbortSignal): Promise<
   url.search = new URLSearchParams({
     term,
     country: 'JP',
-    media: 'music',
+    // 不可加 media=music：iPhone Safari 帶這個參數會被 301 轉到 musics://，fetch 回報 Load failed。
     entity: 'song',
     lang: 'ja_jp',
     limit: '20',
