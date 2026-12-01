@@ -91,10 +91,37 @@ async function joyPayload(path: string): Promise<string> {
   return chunks.join('')
 }
 
-export function parseJoySearch(payload: string) {
-  return [...payload.matchAll(/"naviGroupId":"(\d+)","songName":"((?:[^"\\]|\\.)*)","artistId":"\d*","artistName":"((?:[^"\\]|\\.)*)"/g)].map(
-    (m) => ({ id: m[1], title: JSON.parse(`"${m[2]}"`) as string, artist: JSON.parse(`"${m[3]}"`) as string }),
-  )
+// 頁面資料裡的歌曲與歌手是扁平的 JSON 物件，但欄位順序依頁面而異（搜尋頁與歌手頁就不同），所以整個物件解析再取欄位。
+function flatObjects(payload: string, key: string): Record<string, unknown>[] {
+  const objects: Record<string, unknown>[] = []
+  for (const m of payload.matchAll(new RegExp(`\\{[^{}]*"${key}":[^{}]*\\}`, 'g'))) {
+    try {
+      objects.push(JSON.parse(m[0]) as Record<string, unknown>)
+    } catch {
+      // 不是完整的物件（例如字串裡剛好有大括號），略過
+    }
+  }
+  return objects
+}
+
+const text = (v: unknown) => (typeof v === 'string' ? v : '')
+
+export function parseJoySongs(payload: string): { id: string; title: string; artist: string }[] {
+  const songs = new Map<string, { id: string; title: string; artist: string }>()
+  for (const o of flatObjects(payload, 'naviGroupId')) {
+    const id = text(o.naviGroupId)
+    if (id && text(o.songName) && !songs.has(id)) songs.set(id, { id, title: text(o.songName), artist: text(o.artistName) })
+  }
+  return [...songs.values()]
+}
+
+export function parseJoyArtists(payload: string): { id: string; name: string }[] {
+  const artists = new Map<string, { id: string; name: string }>()
+  for (const o of flatObjects(payload, 'artistId')) {
+    const id = text(o.artistId)
+    if (id && text(o.artistName) && !artists.has(id)) artists.set(id, { id, name: text(o.artistName) })
+  }
+  return [...artists.values()]
 }
 
 // 歌曲頁每個版本（一般、本人映像、ガイドボーカル…）各有一組機種標籤，任一版本有收錄就算有。
@@ -107,10 +134,27 @@ export function parseJoyModels(payload: string): string[] {
 
 export function lookupJoysound(title: string, artist: string): Promise<BrandLookup> {
   return guard(async () => {
-    const search = await joyPayload(`/web/search/cross?${new URLSearchParams({ match: '1', keyword: title })}`)
-    const candidates = parseJoySearch(search)
-    const hit = candidates.find((s) => sameSong(s, title, artist))
-    if (!hit) return { status: 'not_found', candidates: candidates.length }
+    // 1. 用歌名搜尋：第一頁只有約 10 首，同名歌很多時（例如「レンズ」）目標可能不在裡面。
+    const results = parseJoySongs(await joyPayload(`/web/search/cross?${new URLSearchParams({ match: '1', keyword: title })}`))
+    let hit = results.find((s) => sameSong(s, title, artist))
+    let candidates = results.length
+
+    // 2. 改從歌手頁找：搜尋名稱完全相符的歌手，依新到舊翻頁。
+    if (!hit && artist) {
+      const artists = parseJoyArtists(await joyPayload(`/web/search/artist?${new URLSearchParams({ keyword: artist, match: '1' })}`))
+      const found = artists.find((a) => normalize(a.name) === normalize(artist))
+      const seen = new Set<string>()
+      for (let page = 1; found && !hit && page <= 4; page++) {
+        const params = new URLSearchParams({ sortOrder: 'new', orderBy: 'desc', page: String(page) })
+        const fresh = parseJoySongs(await joyPayload(`/web/search/artist/${found.id}?${params}`)).filter((s) => !seen.has(s.id))
+        if (!fresh.length) break
+        fresh.forEach((s) => seen.add(s.id))
+        candidates += fresh.length
+        hit = fresh.find((s) => sameSong(s, title, artist))
+      }
+    }
+
+    if (!hit) return { status: 'not_found', candidates }
     const models = parseJoyModels(await joyPayload(`/web/search/song/${hit.id}`))
     return { status: 'found', url: `${JOY}/web/search/song/${hit.id}`, title: hit.title, artist: hit.artist, models }
   })
