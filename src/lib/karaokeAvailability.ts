@@ -21,7 +21,11 @@ export interface AutoCheck {
 const running = new Map<string, Promise<AutoCheck>>()
 
 // 同一首歌同時從清單頁與歌曲頁觸發時只查一次。
-export function autoCheckAvailability(song: { id: string; title: string; artist: string }): Promise<AutoCheck> {
+// brands：只寫入這些品牌的結果，例如只補查上次失敗的 JOYSOUND，不動 DAM 已有的標記。
+export function autoCheckAvailability(
+  song: { id: string; title: string; artist: string },
+  brands: Brand[] = ['dam', 'joysound'],
+): Promise<AutoCheck> {
   const pending = running.get(song.id)
   if (pending) return pending
   const run = (async () => {
@@ -30,7 +34,7 @@ export function autoCheckAvailability(song: { id: string; title: string; artist:
       supabase.from('machines').select('*'),
     ])
     if (error) throw new Error(error.message)
-    const statuses = statusesFor(machines as Machine[], lookup)
+    const statuses = statusesFor((machines as Machine[]).filter((m) => brands.includes(m.brand)), lookup)
     await setAvailabilityMany(song.id, statuses)
     return { lookup, statuses }
   })().finally(() => running.delete(song.id))
@@ -41,6 +45,10 @@ export function autoCheckAvailability(song: { id: string; title: string; artist:
 export function describeLookup(brand: Brand, r: BrandLookup): string {
   const name = brand === 'dam' ? 'DAM' : 'JOYSOUND'
   if (r.status === 'found') return `${name} 官網有這首歌`
-  if (r.status === 'not_found') return `${name} 官網找不到這首歌`
+  if (r.status === 'not_found') {
+    return r.candidates
+      ? `${name} 官網搜尋到 ${r.candidates} 筆，但歌名或歌手對不上`
+      : `${name} 官網搜尋沒有任何結果`
+  }
   return `${name} 查詢失敗：${r.message}`
 }

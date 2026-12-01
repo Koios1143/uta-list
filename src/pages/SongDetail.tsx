@@ -116,13 +116,16 @@ function AvailabilityPanel({ detail, catalog }: { detail: SongDetail; catalog: C
   // 先更新畫面再寫入，點選時不用等伺服器；失敗時還原。
   const [statusOf, setStatusOf] = useState(() => new Map(detail.availability.map((a) => [a.machine_id, a.status])))
   const [error, setError] = useState<string | null>(null)
-  // 還沒有任何收錄紀錄的歌（剛新增或舊歌）打開時自動向官網查詢一次。
-  const [auto, setAuto] = useState<AutoState>(() =>
-    detail.availability.length === 0 ? { state: 'checking' } : { state: 'idle' },
+  // 某個品牌完全沒有紀錄（剛新增、舊歌，或上次查詢出錯沒寫入）時，打開歌曲自動補查那個品牌，不動另一個品牌已有的標記。
+  const [unchecked] = useState(() =>
+    (['dam', 'joysound'] as const).filter(
+      (brand) => !catalog.machines.some((m) => m.brand === brand && detail.availability.some((a) => a.machine_id === m.id)),
+    ),
   )
+  const [auto, setAuto] = useState<AutoState>(() => (unchecked.length ? { state: 'checking' } : { state: 'idle' }))
 
-  function check() {
-    return autoCheckAvailability(song).then(
+  function check(brands?: Brand[]) {
+    return autoCheckAvailability(song, brands).then(
       ({ lookup, statuses }) => {
         setStatusOf((prev) => new Map([...prev, ...statuses]))
         setAuto({ state: 'done', lookup })
@@ -137,7 +140,7 @@ function AvailabilityPanel({ detail, catalog }: { detail: SongDetail; catalog: C
   }
 
   useEffect(() => {
-    if (detail.availability.length === 0) check()
+    if (unchecked.length) check(unchecked)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在打開歌曲時判斷一次
   }, [])
 

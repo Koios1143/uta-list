@@ -2,7 +2,7 @@
 import type { BrandLookup } from '../../src/lib/karaoke'
 import { normalize } from '../../src/lib/normalize'
 
-const HEADERS = { 'User-Agent': 'uta-list (personal karaoke song list)' }
+const HEADERS = { 'User-Agent': 'uta-list (personal karaoke song list)', Accept: 'text/html,application/json', 'Accept-Language': 'ja' }
 const TIMEOUT_MS = 10_000
 
 // 「Song (TV Size)」「Song（feat. X）」之類的括號後綴不影響比對。
@@ -57,8 +57,9 @@ export function lookupDam(title: string, artist: string): Promise<BrandLookup> {
       dispCount: '100',
       pageNo: '1',
     })
-    const hit = (search.list ?? []).find((s) => sameSong(s, title, artist))
-    if (!hit) return { status: 'not_found' }
+    const candidates = search.list ?? []
+    const hit = candidates.find((s) => sameSong(s, title, artist))
+    if (!hit) return { status: 'not_found', candidates: candidates.length }
 
     const detail = await damCall<{ kModelMusicInfoList?: { eachModelMusicInfoList?: { karaokeModelName: string }[] }[] }>(
       'GetMusicDetailInfoApi',
@@ -107,8 +108,9 @@ export function parseJoyModels(payload: string): string[] {
 export function lookupJoysound(title: string, artist: string): Promise<BrandLookup> {
   return guard(async () => {
     const search = await joyPayload(`/web/search/cross?${new URLSearchParams({ match: '1', keyword: title })}`)
-    const hit = parseJoySearch(search).find((s) => sameSong(s, title, artist))
-    if (!hit) return { status: 'not_found' }
+    const candidates = parseJoySearch(search)
+    const hit = candidates.find((s) => sameSong(s, title, artist))
+    if (!hit) return { status: 'not_found', candidates: candidates.length }
     const models = parseJoyModels(await joyPayload(`/web/search/song/${hit.id}`))
     return { status: 'found', url: `${JOY}/web/search/song/${hit.id}`, title: hit.title, artist: hit.artist, models }
   })
