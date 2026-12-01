@@ -11,6 +11,7 @@ import {
 } from '../api'
 import Artwork from '../components/Artwork'
 import Icon from '../components/Icon'
+import { browsePath } from '../lib/browse'
 import KeyBadge from '../components/KeyBadge'
 import KeyStepper from '../components/KeyStepper'
 import ScoreTrend from '../components/ScoreTrend'
@@ -43,8 +44,21 @@ function Detail({ detail, catalog, reload }: { detail: SongDetail; catalog: Cata
         <Artwork url={song.artwork_url} size={128} />
         <div className="hero-text">
           <h1>{song.title}</h1>
-          <p className="hero-artist">{song.artist}</p>
-          <p className="muted small">{[song.album, song.release_year].filter(Boolean).join(' · ')}</p>
+          {song.artist && (
+            <Link className="hero-artist hero-link" to={browsePath('artist', song)}>
+              {song.artist}
+              <Icon name="chevron" size={16} />
+            </Link>
+          )}
+          <p className="muted small hero-sub">
+            {song.album && (
+              <Link className="hero-link" to={browsePath('album', song)}>
+                {song.album}
+                <Icon name="chevron" size={14} />
+              </Link>
+            )}
+            {song.release_year && <span>{song.release_year}</span>}
+          </p>
           {song.tags.length > 0 && (
             <p className="tags">
               {song.tags.map((t) => (

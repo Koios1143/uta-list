@@ -7,6 +7,7 @@ import { useLoad } from './lib/useLoad'
 import Icon from './components/Icon'
 import Login from './pages/Login'
 import SetPassword from './pages/SetPassword'
+import Browse from './pages/Browse'
 import SongDetailPage from './pages/SongDetail'
 import SongForm from './pages/SongForm'
 import SongList from './pages/SongList'
@@ -54,6 +55,7 @@ function SignedIn({ userId }: { userId: string }) {
             <Route path="/new" element={<SongForm />} />
             <Route path="/song/:id" element={<SongDetailPage catalog={catalog.data} />} />
             <Route path="/song/:id/edit" element={<SongForm />} />
+            <Route path="/browse/:kind" element={<Browse />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         )}

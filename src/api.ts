@@ -81,6 +81,17 @@ export async function saveSong(draft: SongDraft, id?: string): Promise<Song> {
   return unwrap(await query.select().single()) as Song
 }
 
+export async function updateSong(id: string, patch: Partial<SongDraft>): Promise<void> {
+  const { error } = await supabase.from('songs').update(patch).eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+export type SongKey = Pick<Song, 'id' | 'title' | 'artist' | 'itunes_track_id'>
+
+export async function fetchSongKeys(): Promise<SongKey[]> {
+  return unwrap(await supabase.from('songs').select('id, title, artist, itunes_track_id')) as SongKey[]
+}
+
 export async function deleteSong(id: string): Promise<void> {
   const { error } = await supabase.from('songs').delete().eq('id', id)
   if (error) throw new Error(error.message)

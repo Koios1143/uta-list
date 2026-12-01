@@ -203,7 +203,7 @@ label > input, label > select, label > textarea { margin-top: 6px; color: var(--
 .filters select { width: auto; min-height: 40px; padding: 6px 8px; font-size: 0.85rem; border-radius: 999px; }
 .count { margin: 0 0 var(--space-2) var(--space-1); }
 
-.song-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.song-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .song-row {
   display: flex; gap: var(--space-3); align-items: center; width: 100%;
   padding: var(--space-3); text-align: left; color: inherit; text-decoration: none; font-weight: 400;
@@ -297,6 +297,33 @@ audio { width: 100%; height: 44px; }
 .trend polyline { stroke: var(--gold); stroke-width: 2; }
 .trend circle { fill: var(--gold); }
 .trend-label { fill: var(--muted); font-size: 10px; }
+
+/* ---------- Browse (artist / album) ---------- */
+.hero-link {
+  display: inline-flex; align-items: center; gap: 2px; min-height: 32px; color: inherit; text-decoration: none;
+  border-radius: var(--radius-s); transition: color var(--dur-fast) var(--ease);
+}
+.hero-link .icon { color: var(--muted); }
+@media (hover: hover) { .hero-link:hover { color: var(--accent); } }
+.hero-link:active { color: var(--accent); }
+.hero-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+@media (max-width: 520px) { .hero-sub { justify-content: center; } .hero-link { justify-self: center; } }
+
+.browse-head { display: flex; gap: var(--space-4); align-items: center; }
+.browse-head .grow { display: grid; gap: var(--space-1); justify-items: start; }
+.browse-filter { margin-bottom: var(--space-3); }
+.browse-row { box-shadow: none; padding: var(--space-2) var(--space-3); }
+.track-no { flex: none; width: 28px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
+.add-button {
+  flex: none; width: var(--tap); height: var(--tap); padding: 0; border-radius: 50%;
+  border: 2px solid var(--accent); color: var(--accent); background: transparent;
+}
+@media (hover: hover) { .add-button:hover:not(:disabled) { background: var(--accent); color: var(--accent-text); } }
+.add-button:disabled { opacity: 0.5; }
+.in-list {
+  flex: none; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--space-3);
+  border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 0.85rem; font-weight: 600; text-decoration: none;
+}
 
 /* ---------- Song form ---------- */
 .picker { padding: var(--space-3); }
