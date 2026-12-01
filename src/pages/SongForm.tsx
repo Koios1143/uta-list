@@ -4,8 +4,9 @@ import { fetchSongDetail, saveSong } from '../api'
 import Artwork from '../components/Artwork'
 import Icon from '../components/Icon'
 import KeyStepper from '../components/KeyStepper'
-import { searchItunes, trackToDraft, type ItunesTrack } from '../lib/itunes'
 import { fetchLyrics } from '../lib/lyrics'
+import { searchTracks } from '../lib/music'
+import { trackToDraft, type Track } from '../lib/track'
 import { useLoad } from '../lib/useLoad'
 import { emptySongDraft, type SongDraft } from '../types'
 
@@ -41,9 +42,9 @@ function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
     }
   }
 
-  function pickTrack(t: ItunesTrack) {
+  function pickTrack(t: Track) {
     setDraft((d) => trackToDraft(t, d))
-    if (!draft.lyrics.trim()) loadLyrics(t.trackName, t.artistName, t.durationSec)
+    if (!draft.lyrics.trim()) loadLyrics(t.title, t.artist, t.durationSec)
   }
 
   async function submit(e: FormEvent) {
@@ -68,7 +69,7 @@ function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
         </button>
         <h1>{id ? '編輯歌曲' : '新增歌曲'}</h1>
       </div>
-      <ItunesPicker onPick={pickTrack} editing={Boolean(id)} />
+      <TrackPicker onPick={pickTrack} editing={Boolean(id)} />
       <form id="song-form" className="card form" onSubmit={submit}>
         <div className="form-head">
           <Artwork url={draft.artwork_url} size={96} />
@@ -137,9 +138,9 @@ function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
   )
 }
 
-function ItunesPicker({ onPick, editing }: { onPick: (t: ItunesTrack) => void; editing: boolean }) {
+function TrackPicker({ onPick, editing }: { onPick: (t: Track) => void; editing: boolean }) {
   const [term, setTerm] = useState('')
-  const [results, setResults] = useState<ItunesTrack[]>([])
+  const [results, setResults] = useState<Track[]>([])
   const [status, setStatus] = useState<string | null>(null)
 
   useEffect(() => {
@@ -148,7 +149,7 @@ function ItunesPicker({ onPick, editing }: { onPick: (t: ItunesTrack) => void; e
     const ctrl = new AbortController()
     const timer = setTimeout(() => {
       setStatus('搜尋中…')
-      searchItunes(q, ctrl.signal).then(
+      searchTracks(q, ctrl.signal).then(
         (r) => {
           setResults(r)
           setStatus(r.length ? null : '找不到，請手動填寫')
@@ -170,17 +171,20 @@ function ItunesPicker({ onPick, editing }: { onPick: (t: ItunesTrack) => void; e
         <Icon name="search" />
         <input
           type="search"
-          aria-label="從 Apple Music 搜尋"
-          placeholder={editing ? '重新從 Apple Music 帶入資料' : '輸入歌名、歌手，自動帶入資料'}
+          aria-label="搜尋歌曲資料"
+          placeholder={editing ? '重新搜尋並帶入資料' : '輸入歌名、歌手，自動帶入資料'}
           value={term}
           onChange={(e) => setTerm(e.target.value)}
         />
       </label>
       {active && status && <p className="muted small">{status}</p>}
+      {active && results[0]?.source === 'musicbrainz' && (
+        <p className="muted small">Apple Music 找不到或暫時無法使用，以下來自 MusicBrainz</p>
+      )}
       {active && results.length > 0 && (
         <ul className="picker-results">
           {results.map((t) => (
-            <li key={t.trackId}>
+            <li key={t.key}>
               <button
                 type="button"
                 className="song-row"
@@ -191,9 +195,9 @@ function ItunesPicker({ onPick, editing }: { onPick: (t: ItunesTrack) => void; e
               >
                 <Artwork url={t.artworkUrl} size={44} />
                 <div className="song-meta">
-                  <strong>{t.trackName}</strong>
+                  <strong>{t.title}</strong>
                   <span className="muted small">
-                    {[t.artistName, t.collectionName, t.releaseYear].filter(Boolean).join(' · ')}
+                    {[t.artist, t.album, t.releaseYear].filter(Boolean).join(' · ')}
                   </span>
                 </div>
               </button>

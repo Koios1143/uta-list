@@ -3,26 +3,13 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { fetchSongKeys, saveSong, updateSong, type SongKey } from '../api'
 import Artwork from '../components/Artwork'
 import Icon from '../components/Icon'
-import { albumTracks, artistTracks, findIds, lookupTrack, trackToDraft, type ItunesTrack } from '../lib/itunes'
 import { fetchLyrics } from '../lib/lyrics'
+import { browseTracks } from '../lib/music'
 import { normalize } from '../lib/normalize'
 import { useLoad } from '../lib/useLoad'
+import { trackToDraft, type Track } from '../lib/track'
 import { emptySongDraft } from '../types'
 import type { BrowseKind } from '../lib/browse'
-
-async function loadTracks(kind: BrowseKind, name: string, artist: string, track: number | null) {
-  let ids = { artistId: null as number | null, collectionId: null as number | null }
-  if (track) {
-    const t = await lookupTrack(track)
-    if (t) ids = { artistId: t.artistId, collectionId: t.collectionId }
-  }
-  if (!(kind === 'artist' ? ids.artistId : ids.collectionId)) {
-    ids = await findIds(name, kind === 'album' ? artist : '')
-  }
-  const id = kind === 'artist' ? ids.artistId : ids.collectionId
-  if (!id) return []
-  return kind === 'artist' ? artistTracks(id) : albumTracks(id)
-}
 
 const songKey = (title: string, artist: string) => `${normalize(title)}|${normalize(artist)}`
 
@@ -36,9 +23,9 @@ export default function Browse() {
   const track = Number(params.get('track')) || null
   const navigate = useNavigate()
 
-  const [tracks] = useLoad(() => loadTracks(kind, name, artist, track), [kind, name, artist, track])
+  const [tracks] = useLoad(() => browseTracks(kind, name, artist, track), [kind, name, artist, track])
   const [keys] = useLoad(fetchSongKeys, [])
-  const [adds, setAdds] = useState<Map<number, AddState>>(new Map())
+  const [adds, setAdds] = useState<Map<string, AddState>>(new Map())
   const [filter, setFilter] = useState('')
 
   const existing = useMemo(() => {
@@ -48,32 +35,32 @@ export default function Browse() {
       if (k.itunes_track_id) byTrack.set(k.itunes_track_id, k.id)
       byName.set(songKey(k.title, k.artist), k.id)
     }
-    return (t: ItunesTrack) => byTrack.get(t.trackId) ?? byName.get(songKey(t.trackName, t.artistName))
+    return (t: Track) => (t.itunesId ? byTrack.get(t.itunesId) : undefined) ?? byName.get(songKey(t.title, t.artist))
   }, [keys])
 
-  function mark(trackId: number, state: AddState) {
-    setAdds((prev) => new Map(prev).set(trackId, state))
+  function mark(key: string, state: AddState) {
+    setAdds((prev) => new Map(prev).set(key, state))
   }
 
-  async function add(t: ItunesTrack) {
-    mark(t.trackId, { state: 'adding' })
+  async function add(t: Track) {
+    mark(t.key, { state: 'adding' })
     try {
       const song = await saveSong(trackToDraft(t, emptySongDraft()))
-      mark(t.trackId, { state: 'added', id: song.id })
+      mark(t.key, { state: 'added', id: song.id })
       // 歌詞在背景補上，不讓使用者等。
-      fetchLyrics(t.trackName, t.artistName, t.durationSec)
+      fetchLyrics(t.title, t.artist, t.durationSec)
         .then((lyrics) => (lyrics ? updateSong(song.id, { lyrics }) : undefined))
         .catch(() => {})
     } catch (err) {
-      mark(t.trackId, { state: 'error', message: (err as Error).message })
+      mark(t.key, { state: 'error', message: (err as Error).message })
     }
   }
 
   const list = tracks.state === 'ready' ? tracks.data : []
   const q = normalize(filter)
-  const shown = q ? list.filter((t) => normalize(`${t.trackName} ${t.collectionName}`).includes(q)) : list
+  const shown = q ? list.filter((t) => normalize(`${t.title} ${t.album}`).includes(q)) : list
   const cover = list[0]?.artworkUrl ?? null
-  const inList = list.filter((t) => existing(t) || adds.get(t.trackId)?.state === 'added').length
+  const inList = list.filter((t) => existing(t) || adds.get(t.key)?.state === 'added').length
 
   return (
     <>
@@ -98,6 +85,7 @@ export default function Browse() {
               {list.length} 首 · 歌單裡有 {inList} 首
             </p>
           )}
+          {list[0]?.source === 'musicbrainz' && <p className="muted small">資料來源：MusicBrainz（Apple Music 找不到或暫時無法使用）</p>}
         </div>
       </section>
 
@@ -120,31 +108,31 @@ export default function Browse() {
       <ul className="song-list">
         {shown.map((t) => {
           const ownId = existing(t)
-          const add$ = adds.get(t.trackId)
+          const add$ = adds.get(t.key)
           const addedId = ownId ?? (add$?.state === 'added' ? add$.id : null)
           return (
-            <li key={t.trackId} className="song-row browse-row">
+            <li key={t.key} className="song-row browse-row">
               {kind === 'album' ? (
                 <span className="track-no">{t.trackNumber}</span>
               ) : (
                 <Artwork url={t.artworkUrl} size={48} />
               )}
               <div className="song-meta">
-                <strong className="song-title">{t.trackName}</strong>
+                <strong className="song-title">{t.title}</strong>
                 <span className="muted small">
-                  {kind === 'artist' ? [t.collectionName, t.releaseYear].filter(Boolean).join(' · ') : t.artistName}
+                  {kind === 'artist' ? [t.album, t.releaseYear].filter(Boolean).join(' · ') : t.artist}
                 </span>
                 {add$?.state === 'error' && <span className="error small">{add$.message}</span>}
               </div>
               {addedId ? (
-                <Link className="in-list" to={`/song/${addedId}`} aria-label={`${t.trackName} 已在歌單，打開`}>
+                <Link className="in-list" to={`/song/${addedId}`} aria-label={`${t.title} 已在歌單，打開`}>
                   已加入
                 </Link>
               ) : (
                 <button
                   type="button"
                   className="add-button"
-                  aria-label={`把 ${t.trackName} 加入歌單`}
+                  aria-label={`把 ${t.title} 加入歌單`}
                   disabled={add$?.state === 'adding'}
                   onClick={() => add(t)}
                 >
