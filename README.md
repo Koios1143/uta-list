@@ -1,0 +1,69 @@
+# 歌リスト (uta-list)
+
+個人卡拉OK歌單 PWA。記錄每首歌適合的 Key、在 JOYSOUND / DAM 各機種的收錄狀況，以及各評分方案的分數歷史。
+
+- 前端：Vite + React + TypeScript，`vite-plugin-pwa` 產生可安裝的 PWA
+- 後端：Supabase（Postgres + Auth + Row Level Security），沒有自己的伺服器
+- 歌曲資料與封面：iTunes Search API（`country=JP`，免 API key）
+
+## 功能
+
+- 新增歌曲時從 Apple Music 搜尋，自動帶入封面、歌手、專輯、年份、30 秒試聽
+- 每首歌記錄適合的 Key、Key 備註、標籤、記得的歌詞片段、YouTube 連結
+- 每個機種標記收錄狀況（有／無／未確認），並提供 JOYSOUND、DAM 官網搜尋連結
+- 依機種或品牌篩選；搜尋不分全形半形、大小寫、平假名片假名
+- 分數依評分方案分組，顯示最高分與趨勢圖
+
+## 部署（一次性設定）
+
+### 1. 建立 Supabase 專案
+
+1. 到 <https://supabase.com> 建立免費專案。
+2. Dashboard → **SQL Editor**，貼上 `supabase/migrations/0001_init.sql` 的內容並執行。
+3. Dashboard → **Authentication → Users → Add user**，建立自己的帳號（email + 密碼，勾選 Auto Confirm）。
+4. Dashboard → **Authentication → Sign In / Providers**，關閉 **Allow new users to sign up**，避免陌生人註冊。
+5. Dashboard → **Project Settings → API**，記下 Project URL 與 anon（或 publishable）key。
+
+anon key 本來就會出現在前端，可以公開。資料安全靠 RLS：每個人只讀寫得到自己的歌。
+
+### 2. 部署前端到 Cloudflare Pages
+
+1. 把這個 repo push 到 GitHub。
+2. Cloudflare Dashboard → **Workers & Pages → Create → Pages → Connect to Git**，選這個 repo。
+3. Build command 填 `npm run build`，Build output directory 填 `dist`。
+4. Environment variables 加上 `VITE_SUPABASE_URL` 與 `VITE_SUPABASE_ANON_KEY`。
+5. 部署完成後會拿到 `https://<專案名>.pages.dev`。
+
+Vercel 或 Netlify 的設定方式相同。路由使用 hash（`/#/song/...`），不需要另外設定 SPA fallback。
+
+### 3. 安裝到各裝置
+
+- iOS：用 Safari 開網址 → 分享 → 加入主畫面
+- Android：用 Chrome 開網址 → 選單 → 安裝應用程式
+- 筆電：直接開網址，Chrome / Edge 網址列也可以安裝
+
+## 新增機種或評分方案
+
+機種與評分方案是共用參考資料，在 SQL Editor 新增：
+
+```sql
+insert into machines (brand, name, sort) values ('dam', 'LIVE DAM 新機種', 5);
+insert into scoring_systems (brand, name, sort) values ('joysound', '新採点', 5);
+```
+
+`sort` 越小排越前面。
+
+## 本機開發
+
+需要 Docker。
+
+```sh
+npm install
+npx supabase start          # 起本機 Supabase，自動套用 migrations
+cp .env.example .env.local  # 填入 start 輸出的 API_URL 與 PUBLISHABLE_KEY
+npm run dev
+```
+
+本機測試帳號可以在 `npx supabase start` 印出的 Studio 建立，或呼叫 Auth admin API。
+
+修改 schema 時，在 `supabase/migrations/` 新增一個檔案，再到正式專案的 SQL Editor 執行同一份 SQL（或用 `npx supabase db push`）。
