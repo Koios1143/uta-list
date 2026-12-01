@@ -84,8 +84,6 @@ img { display: block; }
 .notice { color: var(--yes); font-size: 0.9rem; }
 .pre { white-space: pre-wrap; }
 .center { text-align: center; padding: var(--space-6) 0; }
-.with-icon { display: flex; gap: var(--space-2); align-items: baseline; }
-.with-icon .icon { position: relative; top: 2px; color: var(--muted); }
 
 /* ---------- Layout ---------- */
 .card {

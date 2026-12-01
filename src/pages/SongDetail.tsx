@@ -55,26 +55,15 @@ function Detail({ detail, catalog, reload }: { detail: SongDetail; catalog: Cata
         </div>
         <div className="hero-key">
           <KeyBadge shift={song.key_shift} large />
-          {song.key_note && <p className="small">{song.key_note}</p>}
         </div>
         <Link className="icon-button edit-button" to={`/song/${song.id}/edit`} aria-label="編輯歌曲">
           <Icon name="pencil" />
         </Link>
       </section>
 
-      {(song.preview_url || song.youtube_url || song.lyrics_hint || song.notes) && (
+      {(song.preview_url || song.notes) && (
         <section className="card stack">
           {song.preview_url && <audio controls preload="none" src={song.preview_url} aria-label="試聽" />}
-          {song.youtube_url && (
-            <a className="button" href={song.youtube_url} target="_blank" rel="noreferrer">
-              <Icon name="youtube" /> 在 YouTube 聽前奏
-            </a>
-          )}
-          {song.lyrics_hint && (
-            <p className="with-icon">
-              <Icon name="quote" size={16} /> {song.lyrics_hint}
-            </p>
-          )}
           {song.notes && <p className="pre muted">{song.notes}</p>}
         </section>
       )}

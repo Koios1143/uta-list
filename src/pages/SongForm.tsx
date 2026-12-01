@@ -103,20 +103,8 @@ function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
           <KeyStepper value={draft.key_shift} onChange={(v) => set('key_shift', v)} />
         </div>
         <label>
-          Key 備註
-          <input
-            placeholder="例：DAM 用 -2，JOYSOUND 用 -3"
-            value={draft.key_note}
-            onChange={(e) => set('key_note', e.target.value)}
-          />
-        </label>
-        <label>
           標籤（逗號分隔）
           <input placeholder="動畫, 抒情" value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
-        </label>
-        <label>
-          記得的歌詞片段
-          <input value={draft.lyrics_hint} onChange={(e) => set('lyrics_hint', e.target.value)} />
         </label>
         <div className="field">
           <div className="row between">
@@ -135,10 +123,6 @@ function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
           <textarea rows={6} value={draft.lyrics} onChange={(e) => set('lyrics', e.target.value)} />
           {lyricsStatus && <p className="muted small">{lyricsStatus}</p>}
         </div>
-        <label>
-          YouTube 連結（前奏複習用）
-          <input type="url" value={draft.youtube_url ?? ''} onChange={(e) => set('youtube_url', e.target.value || null)} />
-        </label>
         <label>
           備註
           <textarea rows={3} value={draft.notes} onChange={(e) => set('notes', e.target.value)} />

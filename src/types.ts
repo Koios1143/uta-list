@@ -27,11 +27,8 @@ export interface Song {
   artwork_url: string | null
   preview_url: string | null
   itunes_track_id: number | null
-  youtube_url: string | null
   key_shift: number
-  key_note: string
   tags: string[]
-  lyrics_hint: string
   lyrics: string
   duration_sec: number | null
   notes: string
@@ -82,11 +79,8 @@ export function emptySongDraft(): SongDraft {
     artwork_url: null,
     preview_url: null,
     itunes_track_id: null,
-    youtube_url: null,
     key_shift: 0,
-    key_note: '',
     tags: [],
-    lyrics_hint: '',
     lyrics: '',
     duration_sec: null,
     notes: '',
