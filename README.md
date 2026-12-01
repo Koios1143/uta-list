@@ -19,7 +19,7 @@
 ### 1. 建立 Supabase 專案
 
 1. 到 <https://supabase.com> 建立免費專案。
-2. Dashboard → **SQL Editor**，貼上 `supabase/migrations/0001_init.sql` 的內容並執行。
+2. Dashboard → **SQL Editor**，依序貼上 `supabase/migrations/` 裡每個檔案的內容（`0001_init.sql`、`0002_grants.sql`…）並執行。
 3. Dashboard → **Authentication → Users → Add user**，建立自己的帳號（email + 密碼，勾選 Auto Confirm）。
 4. Dashboard → **Authentication → Sign In / Providers**，關閉 **Allow new users to sign up**，避免陌生人註冊。
 5. Dashboard → **Project Settings → API**，記下 Project URL 與 anon（或 publishable）key。
