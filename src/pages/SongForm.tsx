@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { fetchSongDetail, saveSong } from '../api'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { fetchSongDetail, saveSong, updateSong } from '../api'
 import Artwork from '../components/Artwork'
 import Icon from '../components/Icon'
 import KeyStepper from '../components/KeyStepper'
+import type { NewSongState } from '../components/TrackRow'
 import { fetchLyrics } from '../lib/lyrics'
 import { searchTracks } from '../lib/music'
 import { trackToDraft, type Track } from '../lib/track'
@@ -12,35 +13,54 @@ import { emptySongDraft, type SongDraft } from '../types'
 
 export default function SongForm() {
   const { id } = useParams()
+  const location = useLocation()
   const [existing] = useLoad(async () => (id ? (await fetchSongDetail(id)).song : null), [id])
 
   if (existing.state === 'loading') return <p className="muted">載入中…</p>
   if (existing.state === 'error') return <p className="error">{existing.message}</p>
   const { id: _id, created_at: _c, ...draft } = existing.data ?? { ...emptySongDraft(), id: '', created_at: '' }
-  return <Editor key={id ?? 'new'} id={id} initial={draft} />
+  // 從搜尋或歌手、專輯清單點進來時，帶著那首歌的資料。
+  const fromTrack = id ? undefined : (location.state as NewSongState | null)?.track
+  return (
+    <Editor
+      key={id ?? fromTrack?.key ?? 'new'}
+      id={id}
+      initial={fromTrack ? trackToDraft(fromTrack, draft) : draft}
+      lyricsFor={fromTrack}
+    />
+  )
 }
 
-function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
+function Editor({ id, initial, lyricsFor }: { id?: string; initial: SongDraft; lyricsFor?: Track }) {
   const navigate = useNavigate()
   const [draft, setDraft] = useState(initial)
   const [tagsText, setTagsText] = useState(initial.tags.join(', '))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [lyricsStatus, setLyricsStatus] = useState<string | null>(null)
+  const [lyricsStatus, setLyricsStatus] = useState<string | null>(lyricsFor ? '抓取歌詞中…' : null)
 
   const set = <K extends keyof SongDraft>(k: K, v: SongDraft[K]) => setDraft((d) => ({ ...d, [k]: v }))
 
-  async function loadLyrics(title: string, artist: string, durationSec: number | null) {
+  function fetchLyricsInto(title: string, artist: string, durationSec: number | null) {
+    return fetchLyrics(title, artist, durationSec).then(
+      (lyrics) => {
+        if (lyrics) setDraft((d) => ({ ...d, lyrics }))
+        setLyricsStatus(lyrics ? null : '找不到歌詞，可以自己貼上')
+      },
+      (err: Error) => setLyricsStatus(err.message),
+    )
+  }
+
+  function loadLyrics(title: string, artist: string, durationSec: number | null) {
     if (!title.trim()) return
     setLyricsStatus('抓取歌詞中…')
-    try {
-      const lyrics = await fetchLyrics(title, artist, durationSec)
-      if (lyrics) setDraft((d) => ({ ...d, lyrics }))
-      setLyricsStatus(lyrics ? null : '找不到歌詞，可以自己貼上')
-    } catch (err) {
-      setLyricsStatus((err as Error).message)
-    }
+    fetchLyricsInto(title, artist, durationSec)
   }
+
+  useEffect(() => {
+    if (lyricsFor) fetchLyricsInto(lyricsFor.title, lyricsFor.artist, lyricsFor.durationSec)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在帶著歌曲資料打開時抓一次
+  }, [])
 
   function pickTrack(t: Track) {
     setDraft((d) => trackToDraft(t, d))
@@ -54,6 +74,12 @@ function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
     try {
       const tags = tagsText.split(/[,，、]/).map((t) => t.trim()).filter(Boolean)
       const saved = await saveSong({ ...draft, tags }, id)
+      // 歌詞還沒抓回來就存檔時，在背景補上。
+      if (!id && !draft.lyrics.trim() && draft.title.trim()) {
+        fetchLyrics(draft.title, draft.artist, draft.duration_sec)
+          .then((lyrics) => (lyrics ? updateSong(saved.id, { lyrics }) : undefined))
+          .catch(() => {})
+      }
       navigate(`/song/${saved.id}`, { replace: true })
     } catch (err) {
       setError((err as Error).message)
@@ -84,6 +110,12 @@ function Editor({ id, initial }: { id?: string; initial: SongDraft }) {
             </label>
           </div>
         </div>
+        {/* 存檔前先試聽，確認是不是想的那一首。 */}
+        {draft.preview_url ? (
+          <audio controls preload="none" src={draft.preview_url} aria-label="試聽" />
+        ) : (
+          draft.title && <p className="muted small">這首沒有試聽音訊</p>
+        )}
         <div className="row">
           <label className="grow">
             專輯

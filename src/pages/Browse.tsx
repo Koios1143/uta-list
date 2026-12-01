@@ -1,20 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { fetchSongKeys, saveSong, updateSong, type SongKey } from '../api'
 import Artwork from '../components/Artwork'
 import Icon from '../components/Icon'
-import { autoCheckAvailability } from '../lib/karaokeAvailability'
-import { fetchLyrics } from '../lib/lyrics'
+import TrackRow from '../components/TrackRow'
+import type { BrowseKind } from '../lib/browse'
 import { browseTracks } from '../lib/music'
 import { normalize } from '../lib/normalize'
 import { useLoad } from '../lib/useLoad'
-import { trackToDraft, type Track } from '../lib/track'
-import { emptySongDraft } from '../types'
-import type { BrowseKind } from '../lib/browse'
-
-const songKey = (title: string, artist: string) => `${normalize(title)}|${normalize(artist)}`
-
-type AddState = { state: 'adding' } | { state: 'added'; id: string } | { state: 'error'; message: string }
+import { useQuickAdd } from '../lib/useQuickAdd'
 
 export default function Browse() {
   const { kind } = useParams() as { kind: BrowseKind }
@@ -25,44 +18,14 @@ export default function Browse() {
   const navigate = useNavigate()
 
   const [tracks] = useLoad(() => browseTracks(kind, name, artist, track), [kind, name, artist, track])
-  const [keys] = useLoad(fetchSongKeys, [])
-  const [adds, setAdds] = useState<Map<string, AddState>>(new Map())
+  const quick = useQuickAdd()
   const [filter, setFilter] = useState('')
-
-  const existing = useMemo(() => {
-    const byTrack = new Map<number, string>()
-    const byName = new Map<string, string>()
-    for (const k of keys.state === 'ready' ? keys.data : ([] as SongKey[])) {
-      if (k.itunes_track_id) byTrack.set(k.itunes_track_id, k.id)
-      byName.set(songKey(k.title, k.artist), k.id)
-    }
-    return (t: Track) => (t.itunesId ? byTrack.get(t.itunesId) : undefined) ?? byName.get(songKey(t.title, t.artist))
-  }, [keys])
-
-  function mark(key: string, state: AddState) {
-    setAdds((prev) => new Map(prev).set(key, state))
-  }
-
-  async function add(t: Track) {
-    mark(t.key, { state: 'adding' })
-    try {
-      const song = await saveSong(trackToDraft(t, emptySongDraft()))
-      mark(t.key, { state: 'added', id: song.id })
-      // 歌詞與 DAM／JOYSOUND 收錄機種在背景補上，不讓使用者等。
-      fetchLyrics(t.title, t.artist, t.durationSec)
-        .then((lyrics) => (lyrics ? updateSong(song.id, { lyrics }) : undefined))
-        .catch(() => {})
-      autoCheckAvailability(song).catch(() => {})
-    } catch (err) {
-      mark(t.key, { state: 'error', message: (err as Error).message })
-    }
-  }
 
   const list = tracks.state === 'ready' ? tracks.data : []
   const q = normalize(filter)
   const shown = q ? list.filter((t) => normalize(`${t.title} ${t.album}`).includes(q)) : list
   const cover = list[0]?.artworkUrl ?? null
-  const inList = list.filter((t) => existing(t) || adds.get(t.key)?.state === 'added').length
+  const inList = list.filter((t) => quick.songIdOf(t)).length
 
   return (
     <>
@@ -108,42 +71,15 @@ export default function Browse() {
       )}
 
       <ul className="song-list">
-        {shown.map((t) => {
-          const ownId = existing(t)
-          const add$ = adds.get(t.key)
-          const addedId = ownId ?? (add$?.state === 'added' ? add$.id : null)
-          return (
-            <li key={t.key} className="song-row browse-row">
-              {kind === 'album' ? (
-                <span className="track-no">{t.trackNumber}</span>
-              ) : (
-                <Artwork url={t.artworkUrl} size={48} />
-              )}
-              <div className="song-meta">
-                <strong className="song-title">{t.title}</strong>
-                <span className="muted small">
-                  {kind === 'artist' ? [t.album, t.releaseYear].filter(Boolean).join(' · ') : t.artist}
-                </span>
-                {add$?.state === 'error' && <span className="error small">{add$.message}</span>}
-              </div>
-              {addedId ? (
-                <Link className="in-list" to={`/song/${addedId}`} aria-label={`${t.title} 已在歌單，打開`}>
-                  已加入
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  className="add-button"
-                  aria-label={`把 ${t.title} 加入歌單`}
-                  disabled={add$?.state === 'adding'}
-                  onClick={() => add(t)}
-                >
-                  <Icon name="plus" size={22} />
-                </button>
-              )}
-            </li>
-          )
-        })}
+        {shown.map((t) => (
+          <TrackRow
+            key={t.key}
+            track={t}
+            quick={quick}
+            leading={kind === 'album' ? <span className="track-no">{t.trackNumber}</span> : <Artwork url={t.artworkUrl} size={48} />}
+            detail={kind === 'artist' ? [t.album, t.releaseYear].filter(Boolean).join(' · ') : t.artist}
+          />
+        ))}
       </ul>
     </>
   )

@@ -36,7 +36,13 @@ interface RawReleaseDetail extends RawRelease {
   'artist-credit'?: Credit[]
   media: {
     position: number
-    tracks: { position: number; title: string; length?: number | null; 'artist-credit'?: Credit[]; recording: { id: string } }[]
+    tracks: {
+      position: number
+      title: string
+      length?: number | null
+      'artist-credit'?: Credit[]
+      recording: { id: string; video?: boolean; disambiguation?: string }
+    }[]
   }[]
 }
 
@@ -61,19 +67,23 @@ function slot(signal?: AbortSignal): Promise<void> {
   return turn.then(() => signal?.throwIfAborted())
 }
 
-function get<T>(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<T> {
-  const url = `${API}${path}?${new URLSearchParams({ ...params, fmt: 'json' })}`
-  return cached(url, (path.startsWith('release/') ? 7 : 1) * DAY, async () => {
-    for (let attempt = 0; ; attempt++) {
-      await slot(signal)
-      const res = await fetch(url, { signal })
-      if (res.ok) return (await res.json()) as T
-      if (res.status !== 503 || attempt === 3) {
-        throw new Error(res.status === 503 ? 'MusicBrainz 暫時忙碌，請稍後再試' : `MusicBrainz 查詢失敗 (${res.status})`)
-      }
-      await sleep(1000 * (Number(res.headers.get('retry-after')) || 1 + attempt))
+const urlOf = (path: string, params: Record<string, string>) => `${API}${path}?${new URLSearchParams({ ...params, fmt: 'json' })}`
+
+async function request<T>(url: string, signal?: AbortSignal): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    await slot(signal)
+    const res = await fetch(url, { signal })
+    if (res.ok) return (await res.json()) as T
+    if (res.status !== 503 || attempt === 3) {
+      throw new Error(res.status === 503 ? 'MusicBrainz 暫時忙碌，請稍後再試' : `MusicBrainz 查詢失敗 (${res.status})`)
     }
-  })
+    await sleep(1000 * (Number(res.headers.get('retry-after')) || 1 + attempt))
+  }
+}
+
+function get<T>(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<T> {
+  const url = urlOf(path, params)
+  return cached(url, (path.startsWith('release/') ? 7 : 1) * DAY, () => request<T>(url, signal))
 }
 
 const quote = (s: string) => `"${s.replace(/["\\]/g, '\\$&')}"`
@@ -143,23 +153,72 @@ async function findArtistId(name: string): Promise<string | null> {
   return exact?.id ?? artists.find((a) => a.score >= 90)?.id ?? null
 }
 
+// 用「瀏覽」而非「搜尋」：搜尋結果同分時順序每次不同，分頁會隨機漏歌；瀏覽的順序固定。
+// 原始回應很大（每頁數百 KB），所以只快取整理後的歌曲清單。
 async function artistTracks(name: string): Promise<Track[]> {
   const artistId = await findArtistId(name)
   if (!artistId) return []
-  // 同分結果的順序每次查詢都可能不同，只取第一頁會隨機漏歌，所以依 count 取完（最多 3 頁）。
-  const recordings: RawRecording[] = []
-  for (let offset = 0; offset < 300; offset += 100) {
-    const page = await get<{ count?: number; recordings?: RawRecording[] }>('recording', {
-      query: `arid:${artistId} AND video:false AND status:official AND NOT secondarytype:live`,
-      limit: '100',
-      offset: String(offset),
-    })
-    recordings.push(...(page.recordings ?? []))
-    if (offset + 100 >= (page.count ?? 0)) break
-  }
-  const tracks = dedupe(recordings.filter((r) => !isVariant(r)).map(fromRecording))
-  // MusicBrainz 沒有熱門度，改成新歌在前。
-  return tracks.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate))
+  return cached(`musicbrainz:artist-tracks:${artistId}`, 7 * DAY, async () => {
+    const releases: RawReleaseDetail[] = []
+    for (let offset = 0; offset < 500; offset += 100) {
+      const page = await request<{ 'release-count'?: number; releases?: RawReleaseDetail[] }>(
+        urlOf('release', {
+          artist: artistId,
+          status: 'official',
+          type: 'album|single|ep',
+          inc: 'recordings release-groups artist-credits',
+          limit: '100',
+          offset: String(offset),
+        }),
+      )
+      releases.push(...(page.releases ?? []))
+      if (offset + 100 >= (page['release-count'] ?? 0)) break
+    }
+    const studio = releases.filter((r) => !r['release-group']?.['secondary-types']?.some((t) => /live|remix|dj-mix/i.test(t)))
+    const tracks = studio.flatMap((r) => releaseTracks(r, { skipVariants: true }))
+    // 同一首歌會出現在單曲、專輯與海外發行裡，海外版的歌名可能是羅馬拼音（ADRENA）或附上引號英文名
+    // （オリオン 'Orion'）。先依錄音合併、再依歌名合併，保留最早發行的原歌名；新歌在前（MusicBrainz 沒有熱門度）。
+    // 同一個錄音在海外發行常用羅馬拼音或英文名；只要另一筆有日文字，就視為翻譯版。
+    const translated = (t: Track) => / '[^']+'$/.test(t.title) || /^[\x20-\x7e]+$/.test(t.title)
+    const better = (t: Track, kept: Track | undefined) =>
+      !kept ||
+      (translated(kept) && !translated(t)) ||
+      (translated(kept) === translated(t) && Boolean(t.releaseDate) && (!kept.releaseDate || t.releaseDate < kept.releaseDate))
+    const pick = (list: Track[], keyOf: (t: Track) => string) => {
+      const best = new Map<string, Track>()
+      for (const t of list) if (better(t, best.get(keyOf(t)))) best.set(keyOf(t), t)
+      return [...best.values()]
+    }
+    const byRecording = pick(tracks, (t) => t.key)
+    const byTitle = pick(byRecording, (t) => normalize(t.title.replace(/ '[^']+'$/, '')))
+    return byTitle.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate))
+  })
+}
+
+// 專輯頁列出完整曲目；歌手清單（skipVariants）略過影片、Live、伴奏等版本。
+function releaseTracks(release: RawReleaseDetail, { skipVariants = false } = {}): Track[] {
+  const releaseDate = release.date ?? ''
+  const isVariant = (t: RawReleaseDetail['media'][number]['tracks'][number]) =>
+    t.recording.video === true || VARIANT.test(`${t.title} ${t.recording.disambiguation ?? ''}`)
+  return (release.media ?? []).flatMap((m) =>
+    m.tracks
+      .filter((t) => !skipVariants || !isVariant(t))
+      .map((t) => ({
+        key: `musicbrainz:${t.recording.id}`,
+        source: 'musicbrainz' as const,
+        itunesId: null,
+        title: t.title,
+        artist: creditName(t['artist-credit'] ?? release['artist-credit']),
+        album: release['release-group']?.title ?? release.title,
+        releaseDate,
+        releaseYear: yearOf(releaseDate),
+        discNumber: m.position,
+        trackNumber: t.position,
+        artworkUrl: coverUrl(release['release-group']?.id),
+        previewUrl: null,
+        durationSec: t.length ? Math.round(t.length / 1000) : null,
+      })),
+  )
 }
 
 async function albumTracks(name: string, artist: string): Promise<Track[]> {
@@ -172,24 +231,7 @@ async function albumTracks(name: string, artist: string): Promise<Track[]> {
   if (!release) return []
 
   const detail = await get<RawReleaseDetail>(`release/${release.id}`, { inc: 'recordings artist-credits release-groups' })
-  const releaseDate = detail.date ?? ''
-  return detail.media.flatMap((m) =>
-    m.tracks.map((t) => ({
-      key: `musicbrainz:${t.recording.id}`,
-      source: 'musicbrainz' as const,
-      itunesId: null,
-      title: t.title,
-      artist: creditName(t['artist-credit'] ?? detail['artist-credit']),
-      album: detail.title,
-      releaseDate,
-      releaseYear: yearOf(releaseDate),
-      discNumber: m.position,
-      trackNumber: t.position,
-      artworkUrl: coverUrl(detail['release-group']?.id),
-      previewUrl: null,
-      durationSec: t.length ? Math.round(t.length / 1000) : null,
-    })),
-  )
+  return releaseTracks(detail)
 }
 
 export function browseMusicBrainz(kind: BrowseKind, name: string, artist: string): Promise<Track[]> {

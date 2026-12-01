@@ -8,6 +8,7 @@ import Icon from './components/Icon'
 import Login from './pages/Login'
 import SetPassword from './pages/SetPassword'
 import Browse from './pages/Browse'
+import Search from './pages/Search'
 import SongDetailPage from './pages/SongDetail'
 import SongForm from './pages/SongForm'
 import SongList from './pages/SongList'
@@ -56,14 +57,20 @@ function SignedIn({ userId }: { userId: string }) {
             <Route path="/song/:id" element={<SongDetailPage catalog={catalog.data} />} />
             <Route path="/song/:id/edit" element={<SongForm />} />
             <Route path="/browse/:kind" element={<Browse />} />
+            <Route path="/search" element={<Search />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         )}
       </main>
       {onList && (
-        <Link to="/new" className="fab" aria-label="新增歌曲">
-          <Icon name="plus" size={28} />
-        </Link>
+        <nav className="fab-stack" aria-label="新增歌曲">
+          <Link to="/search" className="fab secondary" aria-label="搜尋歌手或歌曲">
+            <Icon name="search" size={24} />
+          </Link>
+          <Link to="/new" className="fab" aria-label="新增一首歌">
+            <Icon name="plus" size={28} />
+          </Link>
+        </nav>
       )}
     </>
   )
