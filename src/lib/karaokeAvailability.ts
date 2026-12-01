@@ -3,9 +3,9 @@ import type { AvailabilityStatus, Brand, Machine } from '../types'
 import { statusesFor, type BrandLookup, type KaraokeLookup } from './karaoke'
 import { supabase } from './supabase'
 
-async function lookupKaraoke(title: string, artist: string): Promise<KaraokeLookup> {
+async function lookupKaraoke(title: string, artist: string, fresh: boolean): Promise<KaraokeLookup> {
   const { data } = await supabase.auth.getSession()
-  const res = await fetch(`/api/karaoke?${new URLSearchParams({ title, artist })}`, {
+  const res = await fetch(`/api/karaoke?${new URLSearchParams({ title, artist, ...(fresh ? { fresh: '1' } : {}) })}`, {
     headers: { Authorization: `Bearer ${data.session?.access_token ?? ''}` },
   })
   const body = (await res.json().catch(() => null)) as (KaraokeLookup & { error?: string }) | null
@@ -25,12 +25,13 @@ const running = new Map<string, Promise<AutoCheck>>()
 export function autoCheckAvailability(
   song: { id: string; title: string; artist: string },
   brands: Brand[] = ['dam', 'joysound'],
+  { fresh = false } = {},
 ): Promise<AutoCheck> {
   const pending = running.get(song.id)
   if (pending) return pending
   const run = (async () => {
     const [lookup, { data: machines, error }] = await Promise.all([
-      lookupKaraoke(song.title, song.artist),
+      lookupKaraoke(song.title, song.artist, fresh),
       supabase.from('machines').select('*'),
     ])
     if (error) throw new Error(error.message)

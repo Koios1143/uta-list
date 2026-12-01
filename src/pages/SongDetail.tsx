@@ -124,8 +124,8 @@ function AvailabilityPanel({ detail, catalog }: { detail: SongDetail; catalog: C
   )
   const [auto, setAuto] = useState<AutoState>(() => (unchecked.length ? { state: 'checking' } : { state: 'idle' }))
 
-  function check(brands?: Brand[]) {
-    return autoCheckAvailability(song, brands).then(
+  function check(brands?: Brand[], fresh = false) {
+    return autoCheckAvailability(song, brands, { fresh }).then(
       ({ lookup, statuses }) => {
         setStatusOf((prev) => new Map([...prev, ...statuses]))
         setAuto({ state: 'done', lookup })
@@ -136,7 +136,7 @@ function AvailabilityPanel({ detail, catalog }: { detail: SongDetail; catalog: C
 
   function recheck() {
     setAuto({ state: 'checking' })
-    check()
+    check(undefined, true)
   }
 
   useEffect(() => {
