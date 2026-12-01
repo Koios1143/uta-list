@@ -18,6 +18,7 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): [Load<T>, () 
     return () => {
       alive = false
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- deps 由呼叫端傳入
   }, [...deps, nonce])
 
   return [load, useCallback(() => setNonce((n) => n + 1), [])]

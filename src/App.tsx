@@ -2,24 +2,30 @@ import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { fetchCatalog } from './api'
-import { supabase } from './lib/supabase'
+import { authRedirect, supabase } from './lib/supabase'
 import { useLoad } from './lib/useLoad'
 import Login from './pages/Login'
+import SetPassword from './pages/SetPassword'
 import SongDetailPage from './pages/SongDetail'
 import SongForm from './pages/SongForm'
 import SongList from './pages/SongList'
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [recovering, setRecovering] = useState(authRedirect.recovery)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      setSession(s)
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 
   if (session === undefined) return <p className="center muted">載入中…</p>
-  if (session === null) return <Login />
+  if (session === null) return <Login initialError={authRedirect.error} />
+  if (recovering) return <SetPassword onDone={() => setRecovering(false)} />
   return <SignedIn userId={session.user.id} />
 }
 

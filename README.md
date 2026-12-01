@@ -20,9 +20,13 @@
 
 1. 到 <https://supabase.com> 建立免費專案。
 2. Dashboard → **SQL Editor**，依序貼上 `supabase/migrations/` 裡每個檔案的內容（`0001_init.sql`、`0002_grants.sql`…）並執行。
-3. Dashboard → **Authentication → Users → Add user**，建立自己的帳號（email + 密碼，勾選 Auto Confirm）。
-4. Dashboard → **Authentication → Sign In / Providers**，關閉 **Allow new users to sign up**，避免陌生人註冊。
-5. Dashboard → **Project Settings → API**，記下 Project URL 與 anon（或 publishable）key。
+3. Dashboard → **Authentication → URL Configuration**，把 **Site URL** 設成前端網址（例如 `https://uta-list.pages.dev`）。驗證信與重設密碼信的連結會導回這裡。
+4. Dashboard → **Authentication → Sign In / Providers**：
+   - 開放朋友註冊：保持 **Allow new users to sign up** 與 **Confirm email** 開啟，大家在登入頁點「建立帳號」。
+   - 只有自己用：關閉 **Allow new users to sign up**，改到 **Authentication → Users → Add user** 建立帳號（勾選 Auto Confirm）。
+5. Dashboard → **Project Settings → API Keys**，記下 Project URL 與 publishable（或 legacy anon）key。
+
+Supabase 內建的寄信服務每小時只能寄少量信件，幾個人使用沒問題。註冊的人變多時，到 **Authentication → Emails → SMTP Settings** 接上 Resend、Brevo 等服務。
 
 anon key 本來就會出現在前端，可以公開。資料安全靠 RLS：每個人只讀寫得到自己的歌。
 
