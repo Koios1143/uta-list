@@ -12,6 +12,7 @@ import {
 import Artwork from '../components/Artwork'
 import { HeartIcon, HeartTypePicker } from '../components/HeartType'
 import Icon from '../components/Icon'
+import { LevelMeter, VibratoIcon, VibratoPicker } from '../components/ScoreMeters'
 import { browsePath } from '../lib/browse'
 import KeyBadge from '../components/KeyBadge'
 import KeyStepper from '../components/KeyStepper'
@@ -301,6 +302,7 @@ function ScoreDetailsView({ groups, entry }: { groups: ScoreGroup[]; entry: Scor
                 <dt>{f.label}</dt>
                 <dd>
                   {f.kind === 'heart' && <HeartIcon type={String(entry.details[f.key])} size={18} />}
+                  {f.kind === 'vibrato' && <VibratoIcon type={String(entry.details[f.key])} size={28} />}
                   {formatField(f, entry.details[f.key])}
                 </dd>
               </div>
@@ -330,23 +332,9 @@ function DetailInput({ field, value, onChange }: { field: ScoreField; value: str
     case 'count':
       return <input type="number" inputMode="numeric" min={0} step={1} placeholder="次數" value={value} onChange={(e) => onChange(e.target.value)} />
     case 'level':
-      return (
-        <select value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">—</option>
-          {field.labels.map((l, i) => (
-            <option key={i} value={i + 1}>{l}</option>
-          ))}
-        </select>
-      )
-    case 'choice':
-      return (
-        <select value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">—</option>
-          {field.options.map((o) => (
-            <option key={o} value={o}>{o}</option>
-          ))}
-        </select>
-      )
+      return <LevelMeter field={field} value={value} onChange={onChange} />
+    case 'vibrato':
+      return <VibratoPicker field={field} value={value} onChange={onChange} />
     case 'heart':
       return <HeartTypePicker options={field.options} value={value} onChange={onChange} />
     case 'text':
@@ -468,8 +456,8 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
                     onChange={(v) => setDetailInput((prev) => ({ ...prev, [f.key]: v }))}
                   />
                 )
-                // 愛心是一組按鈕，包在 <label> 裡點標題會誤選第一個，所以用一般區塊。
-                if (f.kind === 'heart')
+                // 按鈕組包在 <label> 裡點標題會誤選第一個按鈕，所以用一般區塊。
+                if (f.kind === 'heart' || f.kind === 'vibrato' || f.kind === 'level')
                   return (
                     <div key={f.key} className="wide field">
                       <span className="field-label">{f.label}</span>
@@ -477,7 +465,7 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
                     </div>
                   )
                 return (
-                  <label key={f.key} className={f.kind === 'text' || f.kind === 'choice' ? 'wide' : undefined}>
+                  <label key={f.key} className={f.kind === 'text' ? 'wide' : undefined}>
                     {f.label}
                     {f.kind === 'number' && f.unit?.startsWith('/') && <span className="muted small"> {f.unit}</span>}
                     {input}

@@ -5,8 +5,10 @@ export type ScoreField =
   | { key: string; label: string; kind: 'number'; min: number; max: number; step: number; unit?: string }
   | { key: string; label: string; kind: 'count' }
   // 分級：存 1…n 的數字，labels[i] 是第 i+1 級的說明。
-  | { key: string; label: string; kind: 'level'; labels: string[] }
-  | { key: string; label: string; kind: 'choice'; options: string[] }
+  // meter：rising 是越右越高的長條（安定性）；centered 是中間最高、兩側較低（リズム），ends 是兩端的說明。
+  | { key: string; label: string; kind: 'level'; labels: string[]; meter: 'rising' | 'centered'; ends?: [string, string] }
+  // ビブラートタイプ：以速度 × 深度的九宮格選擇；DAM 另有 6 種波形。
+  | { key: string; label: string; kind: 'vibrato'; scheme: 'dam' | 'joy'; options: string[] }
   // 精密採点Ai Heart 的ハートタイプ：選項用彩色愛心顯示。
   | { key: string; label: string; kind: 'heart'; options: string[] }
   | { key: string; label: string; kind: 'text' }
@@ -31,27 +33,29 @@ const count = (key: string, label: string): ScoreField => ({ key, label, kind: '
 const comment: ScoreField = { key: 'comment', label: '評価コメント', kind: 'text' }
 
 // DAM ビブラート類型：https://www.clubdam.com/membership/import/marking/vibrato_description.html
+// ボックス形的字母是速度（A 最快、C 最慢），數字是深度（3 最深）。
+export const DAM_BOX_SPEEDS = ['C', 'B', 'A'] as const
+export const DAM_BOX_DEPTHS = [3, 2, 1] as const
+export const damBoxType = (speed: string, depth: number) => `${speed}-${depth} ボックス形`
+export const DAM_SHAPE_TYPES = ['D 上昇形', 'E 下降形', 'F 縮小形', 'G 拡張形', 'H ひし形', 'N ノンビブ形'] as const
 const DAM_VIBRATO_TYPES = [
-  ...['A', 'B', 'C'].flatMap((g) => [1, 2, 3].map((n) => `${g}-${n} ボックス形`)),
-  'D 上昇形',
-  'E 下降形',
-  'F 縮小形',
-  'G 拡張形',
-  'H ひし形',
-  'N ノンビブ形',
+  ...['A', 'B', 'C'].flatMap((g) => [1, 2, 3].map((n) => damBoxType(g, n))),
+  ...DAM_SHAPE_TYPES,
 ]
 
 const DAM_BASE: ScoreGroup[] = [
   {
     fields: [
       num('pitch', '音程', 100, 1, '%'),
-      { key: 'stability', label: '安定性', kind: 'level', labels: Array.from({ length: 10 }, (_, i) => `${i + 1}`) },
+      { key: 'stability', label: '安定性', kind: 'level', meter: 'rising', labels: Array.from({ length: 10 }, (_, i) => `${i + 1}`) },
       num('expression', '表現力', 100, 1),
       {
         key: 'rhythm',
         label: 'リズム',
         kind: 'level',
-        labels: ['タメ 3', 'タメ 2', 'タメ 1', 'ジャスト', 'ハシリ 1', 'ハシリ 2', 'ハシリ 3'],
+        meter: 'centered',
+        ends: ['タメ', '走り'],
+        labels: ['タメ 3', 'タメ 2', 'タメ 1', 'ジャスト', '走り 1', '走り 2', '走り 3'],
       },
       num('dynamics', '抑揚', 100, 0.1),
     ],
@@ -61,7 +65,7 @@ const DAM_BASE: ScoreGroup[] = [
     fields: [
       count('vibrato_count', '次數'),
       num('vibrato_sec', '合計秒數', 600, 0.1, '秒'),
-      { key: 'vibrato_type', label: 'タイプ', kind: 'choice', options: DAM_VIBRATO_TYPES },
+      { key: 'vibrato_type', label: 'タイプ', kind: 'vibrato', scheme: 'dam', options: DAM_VIBRATO_TYPES },
       num('vibrato_skill', '上手さ', 5, 0.5),
     ],
   },
@@ -89,7 +93,10 @@ const DAM_AI_HEART: ScoreGroup[] = [
   },
 ]
 
-const JOY_VIBRATO_TYPES = ['早い', '標準', '遅い'].flatMap((speed) => ['浅い', '標準', '深い'].map((depth) => `${speed}・${depth}`))
+export const JOY_SPEEDS = ['遅い', '標準', '早い'] as const
+export const JOY_DEPTHS = ['深い', '標準', '浅い'] as const
+export const joyType = (speed: string, depth: string) => `${speed}・${depth}`
+const JOY_VIBRATO_TYPES = JOY_SPEEDS.flatMap((speed) => JOY_DEPTHS.map((depth) => joyType(speed, depth)))
 
 const JOY_MASTER: ScoreGroup[] = [
   {
@@ -103,7 +110,9 @@ const JOY_MASTER: ScoreGroup[] = [
         key: 'rhythm',
         label: 'リズム',
         kind: 'level',
-        labels: ['1 後ろノリ', '2', '3', '4 ジャスト', '5', '6', '7 前ノリ'],
+        meter: 'centered',
+        ends: ['後ろノリ', '前ノリ'],
+        labels: ['1 後ろノリ', '2 後ろノリ', '3 後ろノリ', '4 ジャスト', '5 前ノリ', '6 前ノリ', '7 前ノリ'],
       },
     ],
   },
@@ -113,7 +122,7 @@ const JOY_MASTER: ScoreGroup[] = [
       count('kobushi', 'こぶし'),
       count('shakuri', 'しゃくり'),
       count('vibrato_count', 'ビブラート'),
-      { key: 'vibrato_type', label: 'ビブラートタイプ', kind: 'choice', options: JOY_VIBRATO_TYPES },
+      { key: 'vibrato_type', label: 'ビブラートタイプ', kind: 'vibrato', scheme: 'joy', options: JOY_VIBRATO_TYPES },
     ],
   },
 ]
@@ -159,7 +168,7 @@ export function parseDetails(groups: ScoreGroup[], input: Record<string, string>
   for (const field of groups.flatMap((g) => g.fields)) {
     const raw = input[field.key]?.trim()
     if (!raw) continue
-    if (field.kind === 'choice' || field.kind === 'heart' || field.kind === 'text') {
+    if (field.kind === 'heart' || field.kind === 'vibrato' || field.kind === 'text') {
       details[field.key] = raw
       continue
     }
