@@ -69,6 +69,10 @@ const DAM_BASE: ScoreGroup[] = [
 
 const DAM_AI: ScoreGroup[] = [...DAM_BASE, { title: 'ボーナス', fields: [num('ai_bonus', 'Ai 感性ボーナス', 100, 0.001)] }]
 
+// 5 種單一類型，加上兩兩組合的 10 種，共 15 種。
+const HEART_BASE = ['パワフル', 'ヒーリング', 'スマイル', 'テクニカル', 'バランス']
+const HEART_TYPES = [...HEART_BASE, ...HEART_BASE.flatMap((a, i) => HEART_BASE.slice(i + 1).map((b) => `${a} ＆ ${b}`))]
+
 const DAM_AI_HEART: ScoreGroup[] = [
   ...DAM_BASE.map((g) =>
     g.title === '技法' ? { ...g, fields: [...g.fields, count('accent', 'アクセント'), count('hammering', 'ハンマリング')] } : g,
@@ -76,7 +80,7 @@ const DAM_AI_HEART: ScoreGroup[] = [
   {
     title: 'ハート',
     fields: [
-      { key: 'heart_type', label: 'ハートタイプ', kind: 'choice', options: ['パワフル', 'ヒーリング', 'スマイル', 'テクニカル', 'バランス'] },
+      { key: 'heart_type', label: 'ハートタイプ', kind: 'choice', options: HEART_TYPES },
       num('hearing', '聴感', 100, 0.1),
       num('heart_bonus', 'ハートボーナス', 100, 0.001),
     ],
