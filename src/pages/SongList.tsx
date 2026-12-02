@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchSongIndex, type Catalog, type SongIndex } from '../api'
+import { dismissBulkCheck, runBulkCheck, stopBulkCheck, useBulkCheck, type BulkSong } from '../lib/bulkCheck'
 import { normalize } from '../lib/normalize'
 import { useLoad } from '../lib/useLoad'
 import Artwork from '../components/Artwork'
@@ -24,7 +25,7 @@ const BRAND_FILTERS: { value: BrandFilter; label: string }[] = [
 ]
 
 export default function SongList({ catalog }: { catalog: Catalog }) {
-  const [index] = useLoad(fetchSongIndex, [])
+  const [index, reload] = useLoad(fetchSongIndex, [])
   const [query, setQuery] = useState('')
   const [brand, setBrand] = useState<BrandFilter>('all')
   const [machineId, setMachineId] = useState<number | null>(null)
@@ -83,12 +84,87 @@ export default function SongList({ catalog }: { catalog: Catalog }) {
           </select>
         )}
       </div>
+      {index.state === 'ready' && <BulkCheckBar index={index.data} onFinish={reload} />}
       {index.state === 'loading' && <SkeletonList />}
       {index.state === 'error' && <p className="error">{index.message}</p>}
       {index.state === 'ready' && (
         <Results index={index.data} catalog={catalog} query={query} brand={brand} machineId={machineId} sort={sort} />
       )}
     </>
+  )
+}
+
+// 有任一機台記為「無」或「?」的歌：可能是官網真的沒有，也可能是之前比對錯版本，一次重新查詢。
+function BulkCheckBar({ index, onFinish }: { index: SongIndex; onFinish: () => void }) {
+  const bulk = useBulkCheck()
+  // 更新期間可能切到別的頁面再回來，所以在看到完成時重新載入，而不是由開始更新的那個畫面負責。
+  const finished = bulk.state === 'finished'
+  useEffect(() => {
+    if (finished) onFinish()
+  }, [finished, onFinish])
+  const targets = useMemo(() => {
+    const marked = new Map<string, number[]>()
+    const doubtful = new Set<string>()
+    for (const a of index.availability) {
+      marked.set(a.song_id, [...(marked.get(a.song_id) ?? []), a.machine_id])
+      if (a.status !== 'yes') doubtful.add(a.song_id)
+    }
+    return index.songs
+      .filter((s) => doubtful.has(s.id))
+      .map((s): BulkSong => ({ id: s.id, title: s.title, artist: s.artist, marked: marked.get(s.id) ?? [] }))
+  }, [index])
+
+  if (bulk.state === 'running') {
+    return (
+      <div className="card bulk-check" role="status">
+        <div className="bulk-head">
+          <span>
+            正在更新收錄狀況 {bulk.done + 1} / {bulk.total}
+            <span className="muted small bulk-current">{bulk.current}</span>
+          </span>
+          <button type="button" className="ghost" onClick={stopBulkCheck}>停止</button>
+        </div>
+        <progress max={bulk.total} value={bulk.done} />
+        <p className="muted small">請保持 app 開啟，可以切換到其他頁面。</p>
+      </div>
+    )
+  }
+  if (bulk.state === 'finished') {
+    return (
+      <div className="card bulk-check" role="status">
+        <div className="bulk-head">
+          <span>
+            {bulk.stopped ? '已停止，' : ''}更新了 {bulk.updated} / {bulk.total} 首
+          </span>
+          <button type="button" className="ghost" onClick={dismissBulkCheck}>關閉</button>
+        </div>
+        {bulk.failed.length > 0 && (
+          <p className="error small">查詢失敗，標記沒有變動：{bulk.failed.join('、')}</p>
+        )}
+      </div>
+    )
+  }
+  if (targets.length === 0) return null
+
+  function start() {
+    const minutes = Math.max(1, Math.ceil((targets.length * 4) / 60))
+    const ok = confirm(
+      `要重新查詢 ${targets.length} 首歌的收錄狀況嗎？\n\n` +
+        `這些歌有機台記為「無」或「?」。官網查到的結果會覆蓋這些歌的標記；官網找不到的歌，原本的標記不變。\n\n` +
+        `一首一首查，大約需要 ${minutes} 分鐘，期間請保持 app 開啟。`,
+    )
+    if (ok) void runBulkCheck(targets)
+  }
+
+  return (
+    <div className="card bulk-check">
+      <div className="bulk-head">
+        <span className="small">{targets.length} 首歌有機台記為「無」或「?」</span>
+        <button type="button" className="ghost" onClick={start}>
+          <Icon name="refresh" size={18} /> 重新查詢
+        </button>
+      </div>
+    </div>
   )
 }
 

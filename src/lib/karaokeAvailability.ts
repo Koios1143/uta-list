@@ -22,9 +22,10 @@ const running = new Map<string, Promise<AutoCheck>>()
 
 // 同一首歌同時從清單頁與歌曲頁觸發時只查一次。
 // machineIds：只寫入這些機台，例如只補上還沒有紀錄的機台，不動已有的標記。
+// keepMarked：官網找不到這首歌時，這些機台保留原本的標記，不改成未確認。
 export function autoCheckAvailability(
   song: { id: string; title: string; artist: string },
-  { machineIds, fresh = false }: { machineIds?: number[]; fresh?: boolean } = {},
+  { machineIds, fresh = false, keepMarked = [] }: { machineIds?: number[]; fresh?: boolean; keepMarked?: number[] } = {},
 ): Promise<AutoCheck> {
   const pending = running.get(song.id)
   if (pending) return pending
@@ -35,6 +36,7 @@ export function autoCheckAvailability(
     ])
     if (error) throw new Error(error.message)
     const statuses = statusesFor((machines as Machine[]).filter((m) => !machineIds || machineIds.includes(m.id)), lookup)
+    for (const [id, status] of statuses) if (status === 'unknown' && keepMarked.includes(id)) statuses.delete(id)
     await setAvailabilityMany(song.id, statuses)
     return { lookup, statuses }
   })().finally(() => running.delete(song.id))
