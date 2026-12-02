@@ -12,7 +12,7 @@ import {
 import Artwork from '../components/Artwork'
 import { HeartIcon, HeartTypePicker } from '../components/HeartType'
 import Icon from '../components/Icon'
-import { LevelMeter, VibratoIcon, VibratoPicker } from '../components/ScoreMeters'
+import { LevelMeter, StarRating, StarsView, VibratoIcon, VibratoPicker } from '../components/ScoreMeters'
 import { browsePath } from '../lib/browse'
 import KeyBadge from '../components/KeyBadge'
 import KeyStepper from '../components/KeyStepper'
@@ -285,6 +285,12 @@ function ScoresPanel({ detail, catalog, reload }: { detail: SongDetail; catalog:
   )
 }
 
+// 按鈕上省略共同的前綴：精密採点Ai Heart → Ai Heart、スマホで分析採点AI＋ → スマホ AI＋。
+function shortSystemName(name: string): string {
+  const short = name.replace(/^精密採点|^分析採点/, '').replace(/^スマホで分析採点/, 'スマホ ').trim()
+  return short || name
+}
+
 function ScoreDetailsView({ groups, entry }: { groups: ScoreGroup[]; entry: ScoreEntry }) {
   const shown = groups
     .map((g) => ({ ...g, fields: g.fields.filter((f) => entry.details?.[f.key] !== undefined) }))
@@ -303,6 +309,7 @@ function ScoreDetailsView({ groups, entry }: { groups: ScoreGroup[]; entry: Scor
                 <dd>
                   {f.kind === 'heart' && <HeartIcon type={String(entry.details[f.key])} size={18} />}
                   {f.kind === 'vibrato' && <VibratoIcon type={String(entry.details[f.key])} size={28} />}
+                  {f.kind === 'stars' && <StarsView value={Number(entry.details[f.key])} max={f.max} />}
                   {formatField(f, entry.details[f.key])}
                 </dd>
               </div>
@@ -331,6 +338,8 @@ function DetailInput({ field, value, onChange }: { field: ScoreField; value: str
       )
     case 'count':
       return <input type="number" inputMode="numeric" min={0} step={1} placeholder="次數" value={value} onChange={(e) => onChange(e.target.value)} />
+    case 'stars':
+      return <StarRating label={field.label} max={field.max} value={value} onChange={onChange} />
     case 'level':
       return <LevelMeter field={field} value={value} onChange={onChange} />
     case 'vibrato':
@@ -350,7 +359,6 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
   const [score, setScore] = useState('')
   const [keyShift, setKeyShift] = useState(detail.song.key_shift)
   const [sungAt, setSungAt] = useState(() => new Date().toLocaleDateString('sv'))
-  const [memo, setMemo] = useState('')
   // 換採點方案時保留同名項目的輸入，送出時只取目前方案有的項目。
   const [detailInput, setDetailInput] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
@@ -383,11 +391,10 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
         score: value,
         key_shift: keyShift,
         sung_at: sungAt,
-        memo,
+        memo: '',
         details: parsed.details,
       })
       setScore('')
-      setMemo('')
       setDetailInput({})
       onAdded()
     } catch (err) {
@@ -405,14 +412,16 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
           </button>
         ))}
       </div>
-      <label>
-        採點
-        <select value={systemId} onChange={(e) => setSystemId(Number(e.target.value))}>
+      <div className="field">
+        <span className="field-label">採點</span>
+        <div className="system-picker" role="group" aria-label="採點">
           {systems.map((s) => (
-            <option key={s.id} value={s.id}>{s.name}</option>
+            <button key={s.id} type="button" aria-pressed={s.id === systemId} aria-label={s.name} onClick={() => setSystemId(s.id)}>
+              {shortSystemName(s.name)}
+            </button>
           ))}
-        </select>
-      </label>
+        </div>
+      </div>
       <div className="grid-2">
         <label>
           分數
@@ -438,10 +447,6 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
         <span className="field-label">當時的 Key</span>
         <KeyStepper value={keyShift} onChange={setKeyShift} />
       </div>
-      <label>
-        備註（可略）
-        <input value={memo} onChange={(e) => setMemo(e.target.value)} />
-      </label>
       <details className="score-details-form">
         <summary>詳細項目（可略）</summary>
         {groups.map((g, i) => (
@@ -457,7 +462,7 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
                   />
                 )
                 // 按鈕組包在 <label> 裡點標題會誤選第一個按鈕，所以用一般區塊。
-                if (f.kind === 'heart' || f.kind === 'vibrato' || f.kind === 'level')
+                if (f.kind === 'heart' || f.kind === 'vibrato' || f.kind === 'level' || f.kind === 'stars')
                   return (
                     <div key={f.key} className="wide field">
                       <span className="field-label">{f.label}</span>

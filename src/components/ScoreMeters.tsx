@@ -168,3 +168,47 @@ export function LevelMeter({ field, value, onChange }: { field: LevelField; valu
     </div>
   )
 }
+
+// ---------- 上手さ：星星評分 ----------
+
+const STAR = 'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z'
+
+function Star({ fill, size }: { fill: number; size: number }) {
+  return (
+    <svg className="star" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d={STAR} className="star-empty" />
+      {fill > 0 && <path d={STAR} className="star-full" style={{ clipPath: fill < 1 ? 'inset(0 50% 0 0)' : undefined }} />}
+    </svg>
+  )
+}
+
+export function StarsView({ value, max = 5, size = 16 }: { value: number; max?: number; size?: number }) {
+  return (
+    <span className="stars-view" aria-hidden="true">
+      {Array.from({ length: max }, (_, i) => (
+        <Star key={i} fill={Math.min(1, Math.max(0, value - i))} size={size} />
+      ))}
+    </span>
+  )
+}
+
+// 每顆星左半是 .5、右半是整數；點目前的值一次清除。
+export function StarRating({ label, max, value, onChange }: { label: string; max: number; value: string; onChange: (v: string) => void }) {
+  const current = value ? Number(value) : 0
+  const pick = (v: number) => onChange(v === current ? '' : String(v))
+  return (
+    <div className="star-rating">
+      <div className="star-row" role="group" aria-label={label}>
+        {Array.from({ length: max }, (_, i) => (
+          <span key={i} className="star-slot">
+            <Star fill={Math.min(1, Math.max(0, current - i))} size={30} />
+            {[i + 0.5, i + 1].map((v) => (
+              <button key={v} type="button" aria-label={`${label} ${v}`} aria-pressed={v === current} onClick={() => pick(v)} />
+            ))}
+          </span>
+        ))}
+      </div>
+      <span className="meter-value">{current ? current.toFixed(1) : '未選'}</span>
+    </div>
+  )
+}
