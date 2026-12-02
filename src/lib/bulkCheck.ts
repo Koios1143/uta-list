@@ -7,6 +7,8 @@ export interface BulkSong {
   artist: string
   // 已有標記的機台：官網找不到這首歌時保留原本的標記，不改成未確認。
   marked: number[]
+  // 只寫入這些機台；省略則依官網結果更新全部機台。
+  machineIds?: number[]
 }
 
 export type BulkState =
@@ -36,7 +38,7 @@ export async function runBulkCheck(songs: BulkSong[]) {
     if (stopRequested) break
     set({ state: 'running', done: i, total: songs.length, current: song.title, failed: [...failed] })
     try {
-      const { lookup } = await autoCheckAvailability(song, { fresh: true, keepMarked: song.marked })
+      const { lookup } = await autoCheckAvailability(song, { fresh: true, keepMarked: song.marked, machineIds: song.machineIds })
       if (lookup.dam.status === 'error' || lookup.joysound.status === 'error') failed.push(song.title)
       else updated++
     } catch {

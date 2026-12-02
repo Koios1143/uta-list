@@ -84,7 +84,7 @@ export default function SongList({ catalog }: { catalog: Catalog }) {
           </select>
         )}
       </div>
-      {index.state === 'ready' && <BulkCheckBar index={index.data} onFinish={reload} />}
+      {index.state === 'ready' && <BulkCheckBar index={index.data} catalog={catalog} onFinish={reload} />}
       {index.state === 'loading' && <SkeletonList />}
       {index.state === 'error' && <p className="error">{index.message}</p>}
       {index.state === 'ready' && (
@@ -94,14 +94,17 @@ export default function SongList({ catalog }: { catalog: Catalog }) {
   )
 }
 
-// 有任一機台記為「無」或「?」的歌：可能是官網真的沒有，也可能是之前比對錯版本，一次重新查詢。
-function BulkCheckBar({ index, onFinish }: { index: SongIndex; onFinish: () => void }) {
+// 要重新查詢的歌：
+// - 有任一機台記為「無」或「?」：可能是官網真的沒有，也可能是之前比對錯版本，依官網結果更新全部機台。
+// - 有機台還沒有紀錄（例如後來才加的 Switch）：只補上缺的機台，已有的標記不動。
+function BulkCheckBar({ index, catalog, onFinish }: { index: SongIndex; catalog: Catalog; onFinish: () => void }) {
   const bulk = useBulkCheck()
   // 更新期間可能切到別的頁面再回來，所以在看到完成時重新載入，而不是由開始更新的那個畫面負責。
   const finished = bulk.state === 'finished'
   useEffect(() => {
     if (finished) onFinish()
   }, [finished, onFinish])
+
   const targets = useMemo(() => {
     const marked = new Map<string, number[]>()
     const doubtful = new Set<string>()
@@ -109,10 +112,15 @@ function BulkCheckBar({ index, onFinish }: { index: SongIndex; onFinish: () => v
       marked.set(a.song_id, [...(marked.get(a.song_id) ?? []), a.machine_id])
       if (a.status !== 'yes') doubtful.add(a.song_id)
     }
-    return index.songs
-      .filter((s) => doubtful.has(s.id))
-      .map((s): BulkSong => ({ id: s.id, title: s.title, artist: s.artist, marked: marked.get(s.id) ?? [] }))
-  }, [index])
+    return index.songs.flatMap((s): BulkSong[] => {
+      const has = marked.get(s.id) ?? []
+      const missing = catalog.machines.filter((m) => !has.includes(m.id)).map((m) => m.id)
+      const song = { id: s.id, title: s.title, artist: s.artist, marked: has }
+      if (doubtful.has(s.id)) return [song]
+      if (missing.length) return [{ ...song, machineIds: missing }]
+      return []
+    })
+  }, [index, catalog])
 
   if (bulk.state === 'running') {
     return (
@@ -150,7 +158,7 @@ function BulkCheckBar({ index, onFinish }: { index: SongIndex; onFinish: () => v
     const minutes = Math.max(1, Math.ceil((targets.length * 4) / 60))
     const ok = confirm(
       `要重新查詢 ${targets.length} 首歌的收錄狀況嗎？\n\n` +
-        `這些歌有機台記為「無」或「?」。官網查到的結果會覆蓋這些歌的標記；官網找不到的歌，原本的標記不變。\n\n` +
+        `有機台記為「無」或「?」的歌，會用官網結果覆蓋標記；只是缺少某些機台紀錄的歌，只補上缺的機台。官網找不到的歌，原本的標記不變。\n\n` +
         `一首一首查，大約需要 ${minutes} 分鐘，期間請保持 app 開啟。`,
     )
     if (ok) void runBulkCheck(targets)
@@ -159,7 +167,7 @@ function BulkCheckBar({ index, onFinish }: { index: SongIndex; onFinish: () => v
   return (
     <div className="card bulk-check">
       <div className="bulk-head">
-        <span className="small">{targets.length} 首歌有機台記為「無」或「?」</span>
+        <span className="small">{targets.length} 首歌有機台記為「無」、「?」或還沒查過</span>
         <button type="button" className="ghost" onClick={start}>
           <Icon name="refresh" size={18} /> 重新查詢
         </button>
