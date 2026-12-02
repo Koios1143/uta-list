@@ -125,10 +125,11 @@ export function parseJoyArtists(payload: string): { id: string; name: string }[]
 }
 
 // 歌曲頁每個版本（一般、本人映像、ガイドボーカル…）各有一組機種標籤，任一版本有收錄就算有。
+// 家用版（Nintendo Switch 等）另有一組標籤，名稱不以 JOYSOUND 開頭，所以比對整個名稱裡有沒有 JOYSOUND。
 export function parseJoyModels(payload: string): string[] {
   const models = new Set<string>()
   for (const badges of payload.matchAll(/"badgesProps":\[(.*?)\]/g))
-    for (const m of badges[1].matchAll(/"children":"(JOYSOUND [^"]+)"/g)) models.add(m[1])
+    for (const m of badges[1].matchAll(/"children":"([^"]*JOYSOUND[^"]*)"/g)) models.add(m[1])
   return [...models]
 }
 

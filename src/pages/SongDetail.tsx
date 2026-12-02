@@ -116,16 +116,14 @@ function AvailabilityPanel({ detail, catalog }: { detail: SongDetail; catalog: C
   // 先更新畫面再寫入，點選時不用等伺服器；失敗時還原。
   const [statusOf, setStatusOf] = useState(() => new Map(detail.availability.map((a) => [a.machine_id, a.status])))
   const [error, setError] = useState<string | null>(null)
-  // 某個品牌完全沒有紀錄（剛新增、舊歌，或上次查詢出錯沒寫入）時，打開歌曲自動補查那個品牌，不動另一個品牌已有的標記。
+  // 有機台還沒有紀錄（剛新增、舊歌、新加的機台，或上次查詢出錯沒寫入）時，打開歌曲自動補查，只寫入這些機台。
   const [unchecked] = useState(() =>
-    (['dam', 'joysound'] as const).filter(
-      (brand) => !catalog.machines.some((m) => m.brand === brand && detail.availability.some((a) => a.machine_id === m.id)),
-    ),
+    catalog.machines.filter((m) => !detail.availability.some((a) => a.machine_id === m.id)).map((m) => m.id),
   )
   const [auto, setAuto] = useState<AutoState>(() => (unchecked.length ? { state: 'checking' } : { state: 'idle' }))
 
-  function check(brands?: Brand[], fresh = false) {
-    return autoCheckAvailability(song, brands, { fresh }).then(
+  function check(machineIds?: number[], fresh = false) {
+    return autoCheckAvailability(song, { machineIds, fresh }).then(
       ({ lookup, statuses }) => {
         setStatusOf((prev) => new Map([...prev, ...statuses]))
         setAuto({ state: 'done', lookup })

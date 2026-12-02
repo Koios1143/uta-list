@@ -21,11 +21,10 @@ export interface AutoCheck {
 const running = new Map<string, Promise<AutoCheck>>()
 
 // 同一首歌同時從清單頁與歌曲頁觸發時只查一次。
-// brands：只寫入這些品牌的結果，例如只補查上次失敗的 JOYSOUND，不動 DAM 已有的標記。
+// machineIds：只寫入這些機台，例如只補上還沒有紀錄的機台，不動已有的標記。
 export function autoCheckAvailability(
   song: { id: string; title: string; artist: string },
-  brands: Brand[] = ['dam', 'joysound'],
-  { fresh = false } = {},
+  { machineIds, fresh = false }: { machineIds?: number[]; fresh?: boolean } = {},
 ): Promise<AutoCheck> {
   const pending = running.get(song.id)
   if (pending) return pending
@@ -35,7 +34,7 @@ export function autoCheckAvailability(
       supabase.from('machines').select('*'),
     ])
     if (error) throw new Error(error.message)
-    const statuses = statusesFor((machines as Machine[]).filter((m) => brands.includes(m.brand)), lookup)
+    const statuses = statusesFor((machines as Machine[]).filter((m) => !machineIds || machineIds.includes(m.id)), lookup)
     await setAvailabilityMany(song.id, statuses)
     return { lookup, statuses }
   })().finally(() => running.delete(song.id))
