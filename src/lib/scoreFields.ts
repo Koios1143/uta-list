@@ -7,6 +7,8 @@ export type ScoreField =
   // 分級：存 1…n 的數字，labels[i] 是第 i+1 級的說明。
   | { key: string; label: string; kind: 'level'; labels: string[] }
   | { key: string; label: string; kind: 'choice'; options: string[] }
+  // 精密採点Ai Heart 的ハートタイプ：選項用彩色愛心顯示。
+  | { key: string; label: string; kind: 'heart'; options: string[] }
   | { key: string; label: string; kind: 'text' }
 
 export interface ScoreGroup {
@@ -80,7 +82,7 @@ const DAM_AI_HEART: ScoreGroup[] = [
   {
     title: 'ハート',
     fields: [
-      { key: 'heart_type', label: 'ハートタイプ', kind: 'choice', options: HEART_TYPES },
+      { key: 'heart_type', label: 'ハートタイプ', kind: 'heart', options: HEART_TYPES },
       num('hearing', '聴感', 100, 0.1),
       num('heart_bonus', 'ハートボーナス', 100, 0.001),
     ],
@@ -157,7 +159,7 @@ export function parseDetails(groups: ScoreGroup[], input: Record<string, string>
   for (const field of groups.flatMap((g) => g.fields)) {
     const raw = input[field.key]?.trim()
     if (!raw) continue
-    if (field.kind === 'choice' || field.kind === 'text') {
+    if (field.kind === 'choice' || field.kind === 'heart' || field.kind === 'text') {
       details[field.key] = raw
       continue
     }

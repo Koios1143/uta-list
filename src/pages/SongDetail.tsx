@@ -10,6 +10,7 @@ import {
   type SongDetail,
 } from '../api'
 import Artwork from '../components/Artwork'
+import { HeartIcon, HeartTypePicker } from '../components/HeartType'
 import Icon from '../components/Icon'
 import { browsePath } from '../lib/browse'
 import KeyBadge from '../components/KeyBadge'
@@ -298,7 +299,10 @@ function ScoreDetailsView({ groups, entry }: { groups: ScoreGroup[]; entry: Scor
             {g.fields.map((f) => (
               <div key={f.key} className={f.kind === 'text' ? 'wide' : undefined}>
                 <dt>{f.label}</dt>
-                <dd>{formatField(f, entry.details[f.key])}</dd>
+                <dd>
+                  {f.kind === 'heart' && <HeartIcon type={String(entry.details[f.key])} size={18} />}
+                  {formatField(f, entry.details[f.key])}
+                </dd>
               </div>
             ))}
           </dl>
@@ -343,6 +347,8 @@ function DetailInput({ field, value, onChange }: { field: ScoreField; value: str
           ))}
         </select>
       )
+    case 'heart':
+      return <HeartTypePicker options={field.options} value={value} onChange={onChange} />
     case 'text':
       return <textarea rows={2} value={value} onChange={(e) => onChange(e.target.value)} />
   }
@@ -454,17 +460,30 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
           <fieldset key={i}>
             {g.title && <legend>{g.title}</legend>}
             <div className="detail-grid">
-              {g.fields.map((f) => (
-                <label key={f.key} className={f.kind === 'text' || f.kind === 'choice' ? 'wide' : undefined}>
-                  {f.label}
-                  {f.kind === 'number' && f.unit?.startsWith('/') && <span className="muted small"> {f.unit}</span>}
+              {g.fields.map((f) => {
+                const input = (
                   <DetailInput
                     field={f}
                     value={detailInput[f.key] ?? ''}
                     onChange={(v) => setDetailInput((prev) => ({ ...prev, [f.key]: v }))}
                   />
-                </label>
-              ))}
+                )
+                // 愛心是一組按鈕，包在 <label> 裡點標題會誤選第一個，所以用一般區塊。
+                if (f.kind === 'heart')
+                  return (
+                    <div key={f.key} className="wide field">
+                      <span className="field-label">{f.label}</span>
+                      {input}
+                    </div>
+                  )
+                return (
+                  <label key={f.key} className={f.kind === 'text' || f.kind === 'choice' ? 'wide' : undefined}>
+                    {f.label}
+                    {f.kind === 'number' && f.unit?.startsWith('/') && <span className="muted small"> {f.unit}</span>}
+                    {input}
+                  </label>
+                )
+              })}
             </div>
           </fieldset>
         ))}
