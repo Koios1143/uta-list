@@ -33,6 +33,8 @@ const num = (key: string, label: string, max: number, step: number, unit?: strin
 })
 const count = (key: string, label: string): ScoreField => ({ key, label, kind: 'count' })
 const stars = (key: string, label: string): ScoreField => ({ key, label, kind: 'stars', max: 5 })
+// 目前看過的ボーナス都在 10 分以內。
+const bonus = (key: string, label: string) => num(key, label, 10, 0.001)
 const comment: ScoreField = { key: 'comment', label: '評価コメント', kind: 'text' }
 
 // DAM ビブラート類型：https://www.clubdam.com/membership/import/marking/vibrato_description.html
@@ -51,12 +53,12 @@ const HEART_BASE = ['パワフル', 'ヒーリング', 'スマイル', 'テク�
 const HEART_TYPES = [...HEART_BASE, ...HEART_BASE.flatMap((a, i) => HEART_BASE.slice(i + 1).map((b) => `${a} ＆ ${b}`))]
 
 // 順序依照填寫習慣：ボーナス（結果畫面上就在總分旁邊）→ 音程、安定性、リズム → ビブラート → 技法 → ロングトーン → 表現力、抑揚。
-function dam({ bonus, techniques = [], heart = false }: { bonus?: ScoreField; techniques?: ScoreField[]; heart?: boolean } = {}): ScoreGroup[] {
+function dam({ bonus, techniques = [], heart = false }: { bonus: ScoreField; techniques?: ScoreField[]; heart?: boolean }): ScoreGroup[] {
   return [
-    ...(bonus ? [{ title: 'ボーナス', fields: [bonus] }] : []),
+    { title: 'ボーナス', fields: [bonus] },
     {
       fields: [
-        num('pitch', '音程', 100, 1, '%'),
+        num('pitch', '音程正確率', 100, 1, '%'),
         { key: 'stability', label: '安定性', kind: 'level', meter: 'rising', labels: Array.from({ length: 10 }, (_, i) => `${i + 1}`) },
         {
           key: 'rhythm',
@@ -86,10 +88,10 @@ function dam({ bonus, techniques = [], heart = false }: { bonus?: ScoreField; te
   ]
 }
 
-const DAM_BASE = dam()
-const DAM_AI = dam({ bonus: num('ai_bonus', 'Ai 感性ボーナス', 100, 0.001) })
+const DAM_BASE = dam({ bonus: bonus('pitch_bonus', '音程ボーナス') })
+const DAM_AI = dam({ bonus: bonus('ai_bonus', 'Ai 感性ボーナス') })
 const DAM_AI_HEART = dam({
-  bonus: num('heart_bonus', 'ハートボーナス', 100, 0.001),
+  bonus: bonus('heart_bonus', 'ハートボーナス'),
   techniques: [count('accent', 'アクセント'), count('hammering', 'ハンマリング')],
   heart: true,
 })
@@ -129,7 +131,7 @@ const JOY_SCORES: ScoreGroup[] = [
 ]
 
 const JOY_MASTER = JOY_SCORES
-const JOY_AI: ScoreGroup[] = [{ title: 'ボーナス', fields: [num('ai_bonus', 'AI ボーナス', 100, 0.001)] }, ...JOY_SCORES]
+const JOY_AI: ScoreGroup[] = [{ title: 'ボーナス', fields: [bonus('ai_bonus', 'AI ボーナス')] }, ...JOY_SCORES]
 
 const BY_SYSTEM: Record<string, ScoreGroup[]> = {
   '精密採点Ai Heart': DAM_AI_HEART,

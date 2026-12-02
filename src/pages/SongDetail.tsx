@@ -472,7 +472,7 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
                 return (
                   <label key={f.key} className={f.kind === 'text' ? 'wide' : undefined}>
                     {f.label}
-                    {f.kind === 'number' && f.unit?.startsWith('/') && <span className="muted small"> {f.unit}</span>}
+                    {f.kind === 'number' && f.unit && <span className="muted small"> {f.unit.startsWith('/') ? f.unit : `(${f.unit})`}</span>}
                     {input}
                   </label>
                 )
