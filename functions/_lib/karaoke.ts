@@ -8,11 +8,17 @@ const TIMEOUT_MS = 10_000
 // 「Song (TV Size)」「Song（feat. X）」之類的括號後綴不影響比對。
 const base = (s: string) => normalize(s.replace(/\s*[(（[［【].*?[)）\]］】]\s*$/, ''))
 
-export function sameSong(candidate: { title: string; artist: string }, title: string, artist: string) {
-  const titleOk = normalize(candidate.title) === normalize(title) || base(candidate.title) === base(title)
-  const a = normalize(candidate.artist)
+function sameArtist(candidate: string, artist: string) {
+  const a = normalize(candidate)
   const b = normalize(artist)
-  return titleOk && (!b || a === b || a.includes(b) || b.includes(a))
+  return !b || a === b || a.includes(b) || b.includes(a)
+}
+
+// 歌名完全相同的優先；沒有才接受只差括號後綴的版本。
+// 例如「ブルーバード」要選原曲，不能選排在前面的「ブルーバード(TV Size)」。
+export function bestMatch<T extends { title: string; artist: string }>(candidates: T[], title: string, artist: string): T | undefined {
+  const mine = candidates.filter((c) => sameArtist(c.artist, artist))
+  return mine.find((c) => normalize(c.title) === normalize(title)) ?? mine.find((c) => base(c.title) === base(title))
 }
 
 async function guard(run: () => Promise<BrandLookup>): Promise<BrandLookup> {
@@ -58,7 +64,7 @@ export function lookupDam(title: string, artist: string): Promise<BrandLookup> {
       pageNo: '1',
     })
     const candidates = search.list ?? []
-    const hit = candidates.find((s) => sameSong(s, title, artist))
+    const hit = bestMatch(candidates, title, artist)
     if (!hit) return { status: 'not_found', candidates: candidates.length }
 
     const detail = await damCall<{ kModelMusicInfoList?: { eachModelMusicInfoList?: { karaokeModelName: string }[] }[] }>(
@@ -136,24 +142,26 @@ export function parseJoyModels(payload: string): string[] {
 export function lookupJoysound(title: string, artist: string): Promise<BrandLookup> {
   return guard(async () => {
     // 1. 用歌名搜尋：第一頁只有約 10 首，同名歌很多時（例如「レンズ」）目標可能不在裡面。
-    const results = parseJoySongs(await joyPayload(`/web/search/cross?${new URLSearchParams({ match: '1', keyword: title })}`))
-    let hit = results.find((s) => sameSong(s, title, artist))
-    let candidates = results.length
+    const pool = parseJoySongs(await joyPayload(`/web/search/cross?${new URLSearchParams({ match: '1', keyword: title })}`))
+    let hit = bestMatch(pool, title, artist)
+    const exact = () => !!hit && normalize(hit.title) === normalize(title)
 
     // 2. 改從歌手頁找：搜尋名稱完全相符的歌手，依新到舊翻頁。
-    if (!hit && artist) {
+    // 只找到「(TV Size)」之類的版本時也繼續翻，原曲通常比較舊、在後面的頁。
+    if (!exact() && artist) {
       const artists = parseJoyArtists(await joyPayload(`/web/search/artist?${new URLSearchParams({ keyword: artist, match: '1' })}`))
       const found = artists.find((a) => normalize(a.name) === normalize(artist))
-      const seen = new Set<string>()
-      for (let page = 1; found && !hit && page <= 4; page++) {
+      const seen = new Set(pool.map((s) => s.id))
+      for (let page = 1; found && !exact() && page <= 4; page++) {
         const params = new URLSearchParams({ sortOrder: 'new', orderBy: 'desc', page: String(page) })
         const fresh = parseJoySongs(await joyPayload(`/web/search/artist/${found.id}?${params}`)).filter((s) => !seen.has(s.id))
         if (!fresh.length) break
         fresh.forEach((s) => seen.add(s.id))
-        candidates += fresh.length
-        hit = fresh.find((s) => sameSong(s, title, artist))
+        pool.push(...fresh)
+        hit = bestMatch(pool, title, artist)
       }
     }
+    const candidates = pool.length
 
     if (!hit) return { status: 'not_found', candidates }
     const models = parseJoyModels(await joyPayload(`/web/search/song/${hit.id}`))

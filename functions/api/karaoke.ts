@@ -36,7 +36,7 @@ export async function onRequestGet({ request, env }: { request: Request; env: En
   // 快取鍵不含使用者資訊，同一首歌一天內只向官網查一次。查詢邏輯改變時把 v 加一，讓舊結果失效。
   // fresh=1（使用者按「重新查詢官網」）時跳過快取，一定重新查詢。
   const cache = (globalThis.caches as unknown as { default?: Cache } | undefined)?.default
-  const key = new Request(`https://cache.uta-list.internal/karaoke?${new URLSearchParams({ v: '3', title, artist })}`)
+  const key = new Request(`https://cache.uta-list.internal/karaoke?${new URLSearchParams({ v: '4', title, artist })}`)
   const hit = params.get('fresh') === '1' ? undefined : await cache?.match(key)
   if (hit) return hit
 
