@@ -1,3 +1,5 @@
+import type { ScoreDetails } from './lib/scoreFields'
+
 export type Brand = 'joysound' | 'dam'
 export type AvailabilityStatus = 'yes' | 'no' | 'unknown'
 
@@ -52,6 +54,7 @@ export interface ScoreEntry {
   key_shift: number
   sung_at: string
   memo: string
+  details: ScoreDetails
 }
 
 export type ScoreDraft = Omit<ScoreEntry, 'id'>

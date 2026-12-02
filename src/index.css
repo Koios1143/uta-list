@@ -293,12 +293,28 @@ audio { width: 100%; height: 44px; }
   background: var(--gold-soft); color: var(--gold); font-weight: 800; font-variant-numeric: tabular-nums;
 }
 .score-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
-.score-list li { display: flex; gap: var(--space-3); align-items: center; min-height: var(--tap); }
+.score-list li { display: grid; }
+.score-row { display: flex; gap: var(--space-3); align-items: center; min-height: var(--tap); }
 .score-list li + li { border-top: 1px dashed var(--border); }
 .score-num { font-weight: 600; font-variant-numeric: tabular-nums; }
 .score-list li.is-best .score-num { color: var(--gold); font-weight: 800; }
 .add-score { display: grid; gap: var(--space-3); border-top: 1px solid var(--border); padding-top: var(--space-4); margin-top: var(--space-2); }
 .add-score h3 { margin: 0; }
+.score-details { margin: 0 0 var(--space-2); }
+.score-details summary { cursor: pointer; color: var(--muted); min-height: var(--tap); display: flex; align-items: center; }
+.score-details-group h4 { margin: var(--space-2) 0 var(--space-1); font-size: 0.8rem; color: var(--muted); }
+.score-details dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); gap: var(--space-1) var(--space-3); margin: 0; }
+.score-details dl > div { display: flex; justify-content: space-between; gap: var(--space-2); font-size: 0.9rem; min-width: 0; }
+.score-details dl > div.wide { grid-column: 1 / -1; display: grid; }
+.score-details dt { color: var(--muted); }
+.score-details dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.score-details dl > div.wide dd { text-align: left; }
+.score-details-form summary { cursor: pointer; font-weight: 600; min-height: var(--tap); display: flex; align-items: center; }
+.score-details-form fieldset { border: 0; margin: 0 0 var(--space-3); padding: 0; min-width: 0; }
+.score-details-form legend { font-weight: 700; font-size: 0.85rem; margin-bottom: var(--space-2); padding: 0; }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.detail-grid > label { min-width: 0; }
+.detail-grid > .wide { grid-column: 1 / -1; }
 .score-input { font-size: 1.15rem !important; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .trend { width: 100%; height: 80px; margin: var(--space-2) 0; }

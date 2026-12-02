@@ -18,6 +18,7 @@ import ScoreTrend from '../components/ScoreTrend'
 import { autoCheckAvailability, describeLookup } from '../lib/karaokeAvailability'
 import { karaokeSearchUrl } from '../lib/karaokeLinks'
 import type { KaraokeLookup } from '../lib/karaoke'
+import { formatField, parseDetails, scoreGroups, type ScoreField, type ScoreGroup } from '../lib/scoreFields'
 import { useLoad } from '../lib/useLoad'
 import { BRAND_LABEL, formatKey, type AvailabilityStatus, type Brand, type ScoreEntry } from '../types'
 
@@ -261,13 +262,16 @@ function ScoresPanel({ detail, catalog, reload }: { detail: SongDetail; catalog:
               <ul className="score-list">
                 {[...entries].reverse().map((e) => (
                   <li key={e.id} className={e.score === best ? 'is-best' : ''}>
-                    <span className="small muted">{e.sung_at}</span>
-                    <span className="score-num">{e.score.toFixed(3)}</span>
-                    <span className="small">Key {formatKey(e.key_shift)}</span>
-                    <span className="small muted grow">{e.memo}</span>
-                    <button className="icon-button subtle" aria-label={`刪除 ${e.sung_at} 的 ${e.score} 分`} onClick={() => remove(e.id)}>
-                      <Icon name="x" size={18} />
-                    </button>
+                    <div className="score-row">
+                      <span className="small muted">{e.sung_at}</span>
+                      <span className="score-num">{e.score.toFixed(3)}</span>
+                      <span className="small">Key {formatKey(e.key_shift)}</span>
+                      <span className="small muted grow">{e.memo}</span>
+                      <button className="icon-button subtle" aria-label={`刪除 ${e.sung_at} 的 ${e.score} 分`} onClick={() => remove(e.id)}>
+                        <Icon name="x" size={18} />
+                      </button>
+                    </div>
+                    <ScoreDetailsView groups={scoreGroups(sys.name)} entry={e} />
                   </li>
                 ))}
               </ul>
@@ -279,6 +283,71 @@ function ScoresPanel({ detail, catalog, reload }: { detail: SongDetail; catalog:
   )
 }
 
+function ScoreDetailsView({ groups, entry }: { groups: ScoreGroup[]; entry: ScoreEntry }) {
+  const shown = groups
+    .map((g) => ({ ...g, fields: g.fields.filter((f) => entry.details?.[f.key] !== undefined) }))
+    .filter((g) => g.fields.length > 0)
+  if (shown.length === 0) return null
+  return (
+    <details className="score-details">
+      <summary className="small">詳細項目</summary>
+      {shown.map((g, i) => (
+        <div key={i} className="score-details-group">
+          {g.title && <h4>{g.title}</h4>}
+          <dl>
+            {g.fields.map((f) => (
+              <div key={f.key} className={f.kind === 'text' ? 'wide' : undefined}>
+                <dt>{f.label}</dt>
+                <dd>{formatField(f, entry.details[f.key])}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+    </details>
+  )
+}
+
+function DetailInput({ field, value, onChange }: { field: ScoreField; value: string; onChange: (v: string) => void }) {
+  switch (field.kind) {
+    case 'number':
+      return (
+        <input
+          type="number"
+          inputMode="decimal"
+          min={field.min}
+          max={field.max}
+          step={field.step}
+          placeholder={`0–${field.max}`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )
+    case 'count':
+      return <input type="number" inputMode="numeric" min={0} step={1} placeholder="次數" value={value} onChange={(e) => onChange(e.target.value)} />
+    case 'level':
+      return (
+        <select value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">—</option>
+          {field.labels.map((l, i) => (
+            <option key={i} value={i + 1}>{l}</option>
+          ))}
+        </select>
+      )
+    case 'choice':
+      return (
+        <select value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">—</option>
+          {field.options.map((o) => (
+            <option key={o} value={o}>{o}</option>
+          ))}
+        </select>
+      )
+    case 'text':
+      return <textarea rows={2} value={value} onChange={(e) => onChange(e.target.value)} />
+  }
+}
+
 function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalog: Catalog; onAdded: () => void }) {
   const lastSystem = catalog.scoringSystems.find((s) => s.id === detail.scores.at(-1)?.scoring_system_id)
   const [brand, setBrand] = useState<Brand>(lastSystem?.brand ?? 'dam')
@@ -288,9 +357,12 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
   const [keyShift, setKeyShift] = useState(detail.song.key_shift)
   const [sungAt, setSungAt] = useState(() => new Date().toLocaleDateString('sv'))
   const [memo, setMemo] = useState('')
+  // 換採點方案時保留同名項目的輸入，送出時只取目前方案有的項目。
+  const [detailInput, setDetailInput] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
 
   const system = systems.find((s) => s.id === systemId)
+  const groups = scoreGroups(system?.name ?? '')
 
   function chooseBrand(next: Brand) {
     setBrand(next)
@@ -304,6 +376,11 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
       setError(`分數需在 0 到 ${system?.max_score ?? 100} 之間`)
       return
     }
+    const parsed = parseDetails(groups, detailInput)
+    if ('error' in parsed) {
+      setError(parsed.error)
+      return
+    }
     setError(null)
     try {
       await addScore({
@@ -313,9 +390,11 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
         key_shift: keyShift,
         sung_at: sungAt,
         memo,
+        details: parsed.details,
       })
       setScore('')
       setMemo('')
+      setDetailInput({})
       onAdded()
     } catch (err) {
       setError((err as Error).message)
@@ -369,6 +448,27 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
         備註（可略）
         <input value={memo} onChange={(e) => setMemo(e.target.value)} />
       </label>
+      <details className="score-details-form">
+        <summary>詳細項目（可略）</summary>
+        {groups.map((g, i) => (
+          <fieldset key={i}>
+            {g.title && <legend>{g.title}</legend>}
+            <div className="detail-grid">
+              {g.fields.map((f) => (
+                <label key={f.key} className={f.kind === 'text' || f.kind === 'choice' ? 'wide' : undefined}>
+                  {f.label}
+                  {f.kind === 'number' && f.unit?.startsWith('/') && <span className="muted small"> {f.unit}</span>}
+                  <DetailInput
+                    field={f}
+                    value={detailInput[f.key] ?? ''}
+                    onChange={(v) => setDetailInput((prev) => ({ ...prev, [f.key]: v }))}
+                  />
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+      </details>
       {error && <p className="error">{error}</p>}
       <button className="primary block">
         <Icon name="plus" /> 記錄分數
