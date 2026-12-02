@@ -36,6 +36,19 @@ export async function fetchCatalog(): Promise<Catalog> {
   }
 }
 
+// Supabase 一次最多回傳 1000 筆（max_rows），超過的部分會被默默截掉，所以分頁讀到完。
+// page 必須有固定排序，翻頁才不會重複或漏掉。
+const PAGE = 1000
+
+async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const all: T[] = []
+  for (let from = 0; ; from += PAGE) {
+    const rows = unwrap(await page(from, from + PAGE - 1))
+    all.push(...rows)
+    if (rows.length < PAGE) return all
+  }
+}
+
 export interface SongIndex {
   songs: Song[]
   best: BestScore[]
@@ -44,14 +57,20 @@ export interface SongIndex {
 
 export async function fetchSongIndex(): Promise<SongIndex> {
   const [songs, best, availability] = await Promise.all([
-    supabase.from('songs').select('*').order('created_at', { ascending: false }),
-    supabase.from('song_best_scores').select('*'),
-    supabase.from('availability').select('*'),
+    fetchAll<Song>((from, to) =>
+      supabase.from('songs').select('*').order('created_at', { ascending: false }).order('id').range(from, to),
+    ),
+    fetchAll<BestScore>((from, to) =>
+      supabase.from('song_best_scores').select('*').order('song_id').order('scoring_system_id').range(from, to),
+    ),
+    fetchAll<Availability>((from, to) =>
+      supabase.from('availability').select('*').order('song_id').order('machine_id').range(from, to),
+    ),
   ])
   return {
-    songs: unwrap(songs) as Song[],
-    best: (unwrap(best) as BestScore[]).map((b) => ({ ...b, best_score: Number(b.best_score) })),
-    availability: unwrap(availability) as Availability[],
+    songs,
+    best: best.map((b) => ({ ...b, best_score: Number(b.best_score) })),
+    availability,
   }
 }
 
@@ -89,7 +108,9 @@ export async function updateSong(id: string, patch: Partial<SongDraft>): Promise
 export type SongKey = Pick<Song, 'id' | 'title' | 'artist' | 'itunes_track_id'>
 
 export async function fetchSongKeys(): Promise<SongKey[]> {
-  return unwrap(await supabase.from('songs').select('id, title, artist, itunes_track_id')) as SongKey[]
+  return fetchAll<SongKey>((from, to) =>
+    supabase.from('songs').select('id, title, artist, itunes_track_id').order('id').range(from, to),
+  )
 }
 
 export async function deleteSong(id: string): Promise<void> {
