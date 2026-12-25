@@ -4,6 +4,7 @@ import Artwork from '../components/Artwork'
 import Icon from '../components/Icon'
 import TrackRow from '../components/TrackRow'
 import type { BrowseKind } from '../lib/browse'
+import { msg } from '../lib/i18n'
 import { browseTracks } from '../lib/music'
 import { normalize } from '../lib/normalize'
 import { useLoad } from '../lib/useLoad'
@@ -30,10 +31,10 @@ export default function Browse() {
   return (
     <>
       <div className="page-head">
-        <button type="button" className="icon-button" aria-label="返回" onClick={() => navigate(-1)}>
+        <button type="button" className="icon-button" aria-label={msg.back} onClick={() => navigate(-1)}>
           <Icon name="back" />
         </button>
-        <span className="muted small">{kind === 'artist' ? '歌手' : '專輯'}</span>
+        <span className="muted small">{kind === 'artist' ? msg.artist : msg.album}</span>
       </div>
 
       <section className="card browse-head">
@@ -46,27 +47,25 @@ export default function Browse() {
             </Link>
           )}
           {tracks.state === 'ready' && (
-            <p className="muted small">
-              {list.length} 首 · 歌單裡有 {inList} 首
-            </p>
+            <p className="muted small">{msg.browseCount(list.length, inList)}</p>
           )}
-          {list[0]?.source === 'musicbrainz' && <p className="muted small">資料來源：MusicBrainz（Apple Music 找不到或暫時無法使用）</p>}
+          {list[0]?.source === 'musicbrainz' && <p className="muted small">{msg.sourceMusicBrainz}</p>}
         </div>
       </section>
 
       {kind === 'artist' && list.length > 12 && (
         <label className="search browse-filter">
           <Icon name="search" />
-          <input type="search" aria-label="篩選歌曲" placeholder="篩選歌名或專輯" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <input type="search" aria-label={msg.filterSongs} placeholder={msg.filterSongsHint} value={filter} onChange={(e) => setFilter(e.target.value)} />
         </label>
       )}
 
-      {tracks.state === 'loading' && <div className="card skeleton" aria-busy="true" aria-label="載入中" />}
+      {tracks.state === 'loading' && <div className="card skeleton" aria-busy="true" aria-label={msg.loading} />}
       {tracks.state === 'error' && <p className="error">{tracks.message}</p>}
       {tracks.state === 'ready' && list.length === 0 && (
         <div className="empty">
           <Icon name="search" size={40} />
-          <p>在 Apple Music 找不到這個{kind === 'artist' ? '歌手' : '專輯'}</p>
+          <p>{kind === 'artist' ? msg.artistNotFound : msg.albumNotFound}</p>
         </div>
       )}
 

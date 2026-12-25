@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { fetchCatalog } from './api'
+import { msg, useLocale } from './lib/i18n'
 import { authRedirect, supabase } from './lib/supabase'
 import { useLoad } from './lib/useLoad'
 import Icon from './components/Icon'
+import LanguageToggle from './components/LanguageToggle'
 import Login from './pages/Login'
 import SetPassword from './pages/SetPassword'
 import Browse from './pages/Browse'
@@ -14,6 +16,7 @@ import SongForm from './pages/SongForm'
 import SongList from './pages/SongList'
 
 export default function App() {
+  useLocale()
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [recovering, setRecovering] = useState(authRedirect.recovery)
 
@@ -43,12 +46,15 @@ function SignedIn({ userId }: { userId: string }) {
         <Link to="/" className="brand">
           <img src="/favicon.svg" alt="" width="28" height="28" /> 歌リスト
         </Link>
-        <button className="icon-button labelled" onClick={() => confirm('確定要登出嗎？') && supabase.auth.signOut()}>
-          <Icon name="logout" size={18} /> 登出
-        </button>
+        <div className="topbar-actions">
+          <LanguageToggle className="icon-button labelled" />
+          <button className="icon-button labelled" onClick={() => confirm(msg.confirmSignOut) && supabase.auth.signOut()}>
+            <Icon name="logout" size={18} /> {msg.signOut}
+          </button>
+        </div>
       </header>
       <main>
-        {catalog.state === 'loading' && <div className="card skeleton" aria-busy="true" aria-label="載入中" />}
+        {catalog.state === 'loading' && <div className="card skeleton" aria-busy="true" aria-label={msg.loading} />}
         {catalog.state === 'error' && <p className="error">{catalog.message}</p>}
         {catalog.state === 'ready' && (
           <Routes>
@@ -63,11 +69,11 @@ function SignedIn({ userId }: { userId: string }) {
         )}
       </main>
       {onList && (
-        <nav className="fab-stack" aria-label="新增歌曲">
-          <Link to="/search" className="fab secondary" aria-label="搜尋歌手或歌曲">
+        <nav className="fab-stack" aria-label={msg.addSongs}>
+          <Link to="/search" className="fab secondary" aria-label={msg.searchArtistOrSong}>
             <Icon name="search" size={24} />
           </Link>
-          <Link to="/new" className="fab" aria-label="新增一首歌">
+          <Link to="/new" className="fab" aria-label={msg.addOneSong}>
             <Icon name="plus" size={28} />
           </Link>
         </nav>

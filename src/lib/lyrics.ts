@@ -1,4 +1,5 @@
 // LRCLIB（https://lrclib.net）：開放的社群歌詞資料庫，免 API key、允許 CORS。
+import { msg } from './i18n'
 
 interface LrclibRecord {
   trackName: string
@@ -12,7 +13,7 @@ const VARIANT = /live|ライブ|remix|instrumental|acoustic|ver\.|version|karaok
 
 async function search(params: Record<string, string>, signal?: AbortSignal): Promise<LrclibRecord[]> {
   const res = await fetch(`https://lrclib.net/api/search?${new URLSearchParams(params)}`, { signal })
-  if (!res.ok) throw new Error(`歌詞搜尋失敗 (${res.status})`)
+  if (!res.ok) throw new Error(msg.lyricsFailed(res.status))
   return (await res.json()) as LrclibRecord[]
 }
 

@@ -17,6 +17,7 @@ import { browsePath } from '../lib/browse'
 import KeyBadge from '../components/KeyBadge'
 import KeyStepper from '../components/KeyStepper'
 import ScoreTrend from '../components/ScoreTrend'
+import { msg } from '../lib/i18n'
 import { autoCheckAvailability, describeLookup } from '../lib/karaokeAvailability'
 import { karaokeSearchUrl } from '../lib/karaokeLinks'
 import type { KaraokeLookup } from '../lib/karaoke'
@@ -28,7 +29,7 @@ export default function SongDetailPage({ catalog }: { catalog: Catalog }) {
   const { id } = useParams()
   const [detail, reload] = useLoad(() => fetchSongDetail(id!), [id])
 
-  if (detail.state === 'loading') return <div className="card hero skeleton" aria-busy="true" aria-label="載入中" />
+  if (detail.state === 'loading') return <div className="card hero skeleton" aria-busy="true" aria-label={msg.loading} />
   if (detail.state === 'error') return <p className="error">{detail.message}</p>
   return <Detail detail={detail.data} catalog={catalog} reload={reload} />
 }
@@ -38,7 +39,7 @@ function Detail({ detail, catalog, reload }: { detail: SongDetail; catalog: Cata
   const navigate = useNavigate()
 
   async function remove() {
-    if (!confirm(`確定刪除「${song.title}」？分數紀錄也會一起刪除。`)) return
+    if (!confirm(msg.confirmDeleteSong(song.title))) return
     await deleteSong(song.id)
     navigate('/', { replace: true })
   }
@@ -75,14 +76,14 @@ function Detail({ detail, catalog, reload }: { detail: SongDetail; catalog: Cata
         <div className="hero-key">
           <KeyBadge shift={song.key_shift} large />
         </div>
-        <Link className="icon-button edit-button" to={`/song/${song.id}/edit`} aria-label="編輯歌曲">
+        <Link className="icon-button edit-button" to={`/song/${song.id}/edit`} aria-label={msg.editSong}>
           <Icon name="pencil" />
         </Link>
       </section>
 
       {(song.preview_url || song.notes) && (
         <section className="card stack">
-          {song.preview_url && <audio controls preload="none" src={song.preview_url} aria-label="試聽" />}
+          {song.preview_url && <audio controls preload="none" src={song.preview_url} aria-label={msg.preview} />}
           {song.notes && <p className="pre muted">{song.notes}</p>}
         </section>
       )}
@@ -92,7 +93,7 @@ function Detail({ detail, catalog, reload }: { detail: SongDetail; catalog: Cata
       {song.lyrics && (
         <details className="card disclosure lyrics">
           <summary>
-            <h2>歌詞</h2>
+            <h2>{msg.lyrics}</h2>
             <Icon name="chevron" />
           </summary>
           <p className="pre">{song.lyrics}</p>
@@ -103,14 +104,12 @@ function Detail({ detail, catalog, reload }: { detail: SongDetail; catalog: Cata
 
       <div className="row end">
         <button className="danger ghost" onClick={remove}>
-          <Icon name="trash" /> 刪除這首歌
+          <Icon name="trash" /> {msg.deleteSong}
         </button>
       </div>
     </>
   )
 }
-
-const STATUS_LABEL: Record<AvailabilityStatus, string> = { yes: '有', no: '無', unknown: '未確認' }
 
 type AutoState = { state: 'idle' } | { state: 'checking' } | { state: 'done'; lookup: KaraokeLookup } | { state: 'error'; message: string }
 
@@ -162,27 +161,27 @@ function AvailabilityPanel({ detail, catalog }: { detail: SongDetail; catalog: C
       const machines = catalog.machines.filter((m) => m.brand === brand)
       const yes = machines.filter((m) => statusOf.get(m.id) === 'yes').length
       const known = machines.some((m) => (statusOf.get(m.id) ?? 'unknown') !== 'unknown')
-      return `${BRAND_LABEL[brand]} ${yes ? `${yes} 台有` : known ? '無' : '未確認'}`
+      return `${BRAND_LABEL[brand]} ${yes ? msg.machinesAvailable(yes) : known ? msg.statusNo : msg.statusUnknown}`
     })
     .join(' · ')
 
   return (
     <details className="card disclosure">
       <summary>
-        <h2>收錄狀況</h2>
-        <span className="small muted summary-text">{auto.state === 'checking' ? '正在查詢官網…' : summary}</span>
+        <h2>{msg.availability}</h2>
+        <span className="small muted summary-text">{auto.state === 'checking' ? msg.checkingShort : summary}</span>
         <Icon name="chevron" />
       </summary>
       {error && <p className="error">{error}</p>}
       <div className="row between auto-check">
         <span className="small muted" aria-live="polite">
-          {auto.state === 'checking' && '正在查詢 DAM 與 JOYSOUND 官網…'}
+          {auto.state === 'checking' && msg.checking}
           {auto.state === 'error' && <span className="error">{auto.message}</span>}
-          {auto.state === 'done' && '已依官網結果更新'}
-          {auto.state === 'idle' && '可以手動標記，或重新向官網查詢'}
+          {auto.state === 'done' && msg.checked}
+          {auto.state === 'idle' && msg.checkIdle}
         </span>
         <button type="button" className="ghost" disabled={auto.state === 'checking'} onClick={recheck}>
-          重新查詢官網
+          {msg.recheck}
         </button>
       </div>
       {(['dam', 'joysound'] as const).map((brand) => {
@@ -197,7 +196,7 @@ function AvailabilityPanel({ detail, catalog }: { detail: SongDetail; catalog: C
                 target="_blank"
                 rel="noreferrer"
               >
-                {result?.status === 'found' ? '官網歌曲頁' : '到官網查詢'} <Icon name="external" size={14} />
+                {result?.status === 'found' ? msg.officialSongPage : msg.officialSearch} <Icon name="external" size={14} />
               </a>
             </div>
             {result && result.status !== 'found' && <p className="small muted">{describeLookup(brand, result)}</p>}
@@ -208,7 +207,7 @@ function AvailabilityPanel({ detail, catalog }: { detail: SongDetail; catalog: C
                 return (
                   <div key={m.id} className="machine-row">
                     <span>{m.name}</span>
-                    <div className="segmented" role="group" aria-label={`${m.name} 收錄狀況`}>
+                    <div className="segmented" role="group" aria-label={msg.machineAvailability(m.name)}>
                       {(['yes', 'no', 'unknown'] as const).map((s) => (
                         <button
                           key={s}
@@ -217,7 +216,7 @@ function AvailabilityPanel({ detail, catalog }: { detail: SongDetail; catalog: C
                           className={s}
                           onClick={() => current !== s && update(m.id, s)}
                         >
-                          {s === 'unknown' ? '?' : STATUS_LABEL[s]}
+                          {{ yes: msg.statusYes, no: msg.statusNo, unknown: '?' }[s]}
                         </button>
                       ))}
                     </div>
@@ -236,15 +235,15 @@ function ScoresPanel({ detail, catalog, reload }: { detail: SongDetail; catalog:
   for (const s of detail.scores) bySystem.set(s.scoring_system_id, [...(bySystem.get(s.scoring_system_id) ?? []), s])
 
   async function remove(id: string) {
-    if (!confirm('刪除這筆分數？')) return
+    if (!confirm(msg.confirmDeleteScore)) return
     await deleteScore(id)
     reload()
   }
 
   return (
     <section className="card">
-      <h2>分數</h2>
-      {bySystem.size === 0 && <p className="muted small">還沒有紀錄。唱完把分數記下來，就能看到進步。</p>}
+      <h2>{msg.scores}</h2>
+      {bySystem.size === 0 && <p className="muted small">{msg.noScores}</p>}
       {catalog.scoringSystems
         .filter((sys) => bySystem.has(sys.id))
         .map((sys) => {
@@ -267,9 +266,9 @@ function ScoresPanel({ detail, catalog, reload }: { detail: SongDetail; catalog:
                     <div className="score-row">
                       <span className="small muted">{e.sung_at}</span>
                       <span className="score-num">{e.score.toFixed(3)}</span>
-                      <span className="small">Key {formatKey(e.key_shift)}</span>
+                      <span className="small">{msg.key(formatKey(e.key_shift))}</span>
                       <span className="small muted grow">{e.memo}</span>
-                      <button className="icon-button subtle" aria-label={`刪除 ${e.sung_at} 的 ${e.score} 分`} onClick={() => remove(e.id)}>
+                      <button className="icon-button subtle" aria-label={msg.deleteScore(e.sung_at, e.score)} onClick={() => remove(e.id)}>
                         <Icon name="x" size={18} />
                       </button>
                     </div>
@@ -298,7 +297,7 @@ function ScoreDetailsView({ groups, entry }: { groups: ScoreGroup[]; entry: Scor
   if (shown.length === 0) return null
   return (
     <details className="score-details">
-      <summary className="small">詳細項目</summary>
+      <summary className="small">{msg.scoreDetails}</summary>
       {shown.map((g, i) => (
         <div key={i} className="score-details-group">
           {g.title && <h4>{g.title}</h4>}
@@ -337,7 +336,7 @@ function DetailInput({ field, value, onChange }: { field: ScoreField; value: str
         />
       )
     case 'count':
-      return <input type="number" inputMode="numeric" min={0} step={1} placeholder="次數" value={value} onChange={(e) => onChange(e.target.value)} />
+      return <input type="number" inputMode="numeric" min={0} step={1} placeholder={msg.times} value={value} onChange={(e) => onChange(e.target.value)} />
     case 'stars':
       return <StarRating label={field.label} max={field.max} value={value} onChange={onChange} />
     case 'level':
@@ -375,7 +374,7 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
     e.preventDefault()
     const value = Number(score)
     if (!system || !Number.isFinite(value) || value < 0 || value > system.max_score) {
-      setError(`分數需在 0 到 ${system?.max_score ?? 100} 之間`)
+      setError(msg.scoreOutOfRange(system?.max_score ?? 100))
       return
     }
     const parsed = parseDetails(groups, detailInput)
@@ -404,8 +403,8 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
 
   return (
     <form className="add-score" onSubmit={submit}>
-      <h3>新增分數</h3>
-      <div className="segmented brand-picker" role="group" aria-label="機台品牌">
+      <h3>{msg.addScore}</h3>
+      <div className="segmented brand-picker" role="group" aria-label={msg.brandGroup}>
         {(['dam', 'joysound'] as const).map((b) => (
           <button key={b} type="button" aria-pressed={brand === b} onClick={() => chooseBrand(b)}>
             {BRAND_LABEL[b]}
@@ -413,8 +412,8 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
         ))}
       </div>
       <div className="field">
-        <span className="field-label">採點</span>
-        <div className="system-picker" role="group" aria-label="採點">
+        <span className="field-label">{msg.scoringSystem}</span>
+        <div className="system-picker" role="group" aria-label={msg.scoringSystem}>
           {systems.map((s) => (
             <button key={s.id} type="button" aria-pressed={s.id === systemId} aria-label={s.name} onClick={() => setSystemId(s.id)}>
               {shortSystemName(s.name)}
@@ -424,7 +423,7 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
       </div>
       <div className="grid-2">
         <label>
-          分數
+          {msg.score}
           <input
             className="score-input"
             type="number"
@@ -432,23 +431,23 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
             step="0.001"
             min={0}
             max={system?.max_score ?? 100}
-            placeholder="例：91.234"
+            placeholder={msg.scoreHint}
             value={score}
             onChange={(e) => setScore(e.target.value)}
             required
           />
         </label>
         <label>
-          日期
+          {msg.date}
           <input type="date" value={sungAt} onChange={(e) => setSungAt(e.target.value)} required />
         </label>
       </div>
       <div className="field">
-        <span className="field-label">當時的 Key</span>
+        <span className="field-label">{msg.keyAtTheTime}</span>
         <KeyStepper value={keyShift} onChange={setKeyShift} />
       </div>
       <details className="score-details-form">
-        <summary>詳細項目（可略）</summary>
+        <summary>{msg.scoreDetailsOptional}</summary>
         {groups.map((g, i) => (
           <fieldset key={i}>
             {g.title && <legend>{g.title}</legend>}
@@ -483,7 +482,7 @@ function AddScoreForm({ detail, catalog, onAdded }: { detail: SongDetail; catalo
       </details>
       {error && <p className="error">{error}</p>}
       <button className="primary block">
-        <Icon name="plus" /> 記錄分數
+        <Icon name="plus" /> {msg.recordScore}
       </button>
     </form>
   )

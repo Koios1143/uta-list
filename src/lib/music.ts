@@ -1,4 +1,5 @@
 import type { BrowseKind } from './browse'
+import { msg } from './i18n'
 import { browseApple, searchApple } from './itunes'
 import { browseMusicBrainz, searchMusicBrainz } from './musicbrainz'
 import type { Track } from './track'
@@ -20,7 +21,7 @@ async function withFallback(apple: () => Promise<Track[]>, musicbrainz: () => Pr
     if (tracks.length || !appleError) return tracks
   } catch (e) {
     if (isAbort(e) || !appleError) throw e
-    throw new Error(`${appleError.message}；${(e as Error).message}`)
+    throw new Error(`${appleError.message}${msg.errorSeparator}${(e as Error).message}`)
   }
   throw appleError
 }

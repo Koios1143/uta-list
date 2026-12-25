@@ -1,4 +1,5 @@
 import type { ScoreEntry } from '../types'
+import { msg } from '../lib/i18n'
 
 const W = 320
 const H = 80
@@ -15,7 +16,7 @@ export default function ScoreTrend({ entries }: { entries: ScoreEntry[] }) {
   const points = entries.map((e, i) => `${x(i)},${y(e.score)}`).join(' ')
 
   return (
-    <svg className="trend" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="分數趨勢">
+    <svg className="trend" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={msg.scoreTrend}>
       <text x={PAD} y={12} className="trend-label">{hi}</text>
       <text x={PAD} y={H - 2} className="trend-label">{lo}</text>
       <polyline points={points} fill="none" />
