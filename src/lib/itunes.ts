@@ -1,5 +1,6 @@
 import type { BrowseKind } from './browse'
 import { cached, DAY } from './cache'
+import { msg } from './i18n'
 import { normalize } from './normalize'
 import { yearOf, type Track } from './track'
 
@@ -55,7 +56,7 @@ function call(path: 'search' | 'lookup', params: Record<string, string>, ttl: nu
   const url = `https://itunes.apple.com/${path}?${new URLSearchParams({ ...COMMON, ...params })}`
   return cached(url, ttl, async () => {
     const res = await fetch(url, { signal })
-    if (!res.ok) throw new Error(res.status === 429 ? 'Apple 暫時限制查詢次數，請過一分鐘再試' : `iTunes 查詢失敗 (${res.status})`)
+    if (!res.ok) throw new Error(res.status === 429 ? msg.appleRateLimited : msg.appleFailed(res.status))
     const body = (await res.json()) as { results?: RawTrack[] }
     return (body.results ?? []).flatMap((r) => parseTrack(r) ?? [])
   })

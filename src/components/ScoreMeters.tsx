@@ -8,6 +8,7 @@ import {
   joyType,
   type ScoreField,
 } from '../lib/scoreFields'
+import { msg } from '../lib/i18n'
 import Icon from './Icon'
 
 type LevelField = Extract<ScoreField, { kind: 'level' }>
@@ -69,7 +70,7 @@ export function VibratoPicker({ field, value, onChange }: { field: VibratoField;
 
   return (
     <div className="vibrato-picker">
-      <div className="vibrato-grid" role="group" aria-label={`${field.label}：橫向速度、縱向深度`}>
+      <div className="vibrato-grid" role="group" aria-label={msg.vibratoAxes(field.label)}>
         <span aria-hidden="true" />
         {speeds.map((s) => (
           <span key={s} className="axis-col" aria-hidden="true">{s}</span>
@@ -135,7 +136,7 @@ export function LevelMeter({ field, value, onChange }: { field: LevelField; valu
       })}
     </div>
   )
-  const status = <span className="meter-value">{current ? field.labels[current - 1] : '未選'}</span>
+  const status = <span className="meter-value">{current ? field.labels[current - 1] : msg.notSelected}</span>
 
   if (centered)
     return (
@@ -152,11 +153,11 @@ export function LevelMeter({ field, value, onChange }: { field: LevelField; valu
   return (
     <div className="level-meter">
       <div className="meter-stepper">
-        <button type="button" className="icon-button" aria-label={`${field.label} 降低`} disabled={current === 0} onClick={() => set(current - 1)}>
+        <button type="button" className="icon-button" aria-label={msg.decrease(field.label)} disabled={current === 0} onClick={() => set(current - 1)}>
           <Icon name="minus" />
         </button>
         {bars}
-        <button type="button" className="icon-button" aria-label={`${field.label} 提高`} disabled={current === n} onClick={() => set(current + 1)}>
+        <button type="button" className="icon-button" aria-label={msg.increase(field.label)} disabled={current === n} onClick={() => set(current + 1)}>
           <Icon name="plus" />
         </button>
       </div>
@@ -208,7 +209,7 @@ export function StarRating({ label, max, value, onChange }: { label: string; max
           </span>
         ))}
       </div>
-      <span className="meter-value">{current ? current.toFixed(1) : '未選'}</span>
+      <span className="meter-value">{current ? current.toFixed(1) : msg.notSelected}</span>
     </div>
   )
 }

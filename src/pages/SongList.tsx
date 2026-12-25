@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchSongIndex, type Catalog, type SongIndex } from '../api'
 import { dismissBulkCheck, runBulkCheck, stopBulkCheck, useBulkCheck, type BulkSong } from '../lib/bulkCheck'
+import { msg } from '../lib/i18n'
 import { normalize } from '../lib/normalize'
 import { useLoad } from '../lib/useLoad'
 import Artwork from '../components/Artwork'
@@ -18,11 +19,7 @@ const SORTERS: Record<SortKey, (a: Song, b: Song) => number> = {
   artist: (a, b) => a.artist.localeCompare(b.artist, 'ja') || a.title.localeCompare(b.title, 'ja'),
 }
 
-const BRAND_FILTERS: { value: BrandFilter; label: string }[] = [
-  { value: 'all', label: '全部' },
-  { value: 'dam', label: BRAND_LABEL.dam },
-  { value: 'joysound', label: BRAND_LABEL.joysound },
-]
+const BRAND_FILTERS: BrandFilter[] = ['all', 'dam', 'joysound']
 
 export default function SongList({ catalog }: { catalog: Catalog }) {
   const [index, reload] = useLoad(fetchSongIndex, [])
@@ -43,43 +40,43 @@ export default function SongList({ catalog }: { catalog: Catalog }) {
           <Icon name="search" />
           <input
             type="search"
-            aria-label="搜尋歌曲"
-            placeholder="歌名、歌手、標籤、一句歌詞…"
+            aria-label={msg.searchSongs}
+            placeholder={msg.searchSongsHint}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
         <div className="filters">
-          <div className="chips" role="group" aria-label="機台品牌">
+          <div className="chips" role="group" aria-label={msg.brandGroup}>
             {BRAND_FILTERS.map((f) => (
               <button
-                key={f.value}
+                key={f}
                 type="button"
                 className="chip-button"
-                aria-pressed={brand === f.value}
-                onClick={() => chooseBrand(f.value)}
+                aria-pressed={brand === f}
+                onClick={() => chooseBrand(f)}
               >
-                {f.label}
+                {f === 'all' ? msg.all : BRAND_LABEL[f]}
               </button>
             ))}
           </div>
-          <select aria-label="排序" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-            <option value="recent">最近新增</option>
-            <option value="title">依歌名</option>
-            <option value="artist">依歌手</option>
+          <select aria-label={msg.sort} value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+            <option value="recent">{msg.sortRecent}</option>
+            <option value="title">{msg.sortTitle}</option>
+            <option value="artist">{msg.sortArtist}</option>
           </select>
         </div>
         {brand !== 'all' && (
           <select
-            aria-label="機種"
+            aria-label={msg.machine}
             value={machineId ?? ''}
             onChange={(e) => setMachineId(e.target.value ? Number(e.target.value) : null)}
           >
-            <option value="">{BRAND_LABEL[brand]} 任一機種有收錄</option>
+            <option value="">{msg.onAnyMachine(BRAND_LABEL[brand])}</option>
             {catalog.machines
               .filter((m) => m.brand === brand)
               .map((m) => (
-                <option key={m.id} value={m.id}>{m.name} 有收錄</option>
+                <option key={m.id} value={m.id}>{msg.onMachine(m.name)}</option>
               ))}
           </select>
         )}
@@ -127,13 +124,13 @@ function BulkCheckBar({ index, catalog, onFinish }: { index: SongIndex; catalog:
       <div className="card bulk-check" role="status">
         <div className="bulk-head">
           <span>
-            正在更新收錄狀況 {bulk.done + 1} / {bulk.total}
+            {msg.bulkRunning(bulk.done + 1, bulk.total)}
             <span className="muted small bulk-current">{bulk.current}</span>
           </span>
-          <button type="button" className="ghost" onClick={stopBulkCheck}>停止</button>
+          <button type="button" className="ghost" onClick={stopBulkCheck}>{msg.bulkStop}</button>
         </div>
         <progress max={bulk.total} value={bulk.done} />
-        <p className="muted small">請保持 app 開啟，可以切換到其他頁面。</p>
+        <p className="muted small">{msg.bulkKeepOpen}</p>
       </div>
     )
   }
@@ -141,13 +138,11 @@ function BulkCheckBar({ index, catalog, onFinish }: { index: SongIndex; catalog:
     return (
       <div className="card bulk-check" role="status">
         <div className="bulk-head">
-          <span>
-            {bulk.stopped ? '已停止，' : ''}更新了 {bulk.updated} / {bulk.total} 首
-          </span>
-          <button type="button" className="ghost" onClick={dismissBulkCheck}>關閉</button>
+          <span>{msg.bulkFinished(bulk.updated, bulk.total, bulk.stopped)}</span>
+          <button type="button" className="ghost" onClick={dismissBulkCheck}>{msg.bulkClose}</button>
         </div>
         {bulk.failed.length > 0 && (
-          <p className="error small">查詢失敗，標記沒有變動：{bulk.failed.join('、')}</p>
+          <p className="error small">{msg.bulkFailed(bulk.failed.join(msg.listSeparator))}</p>
         )}
       </div>
     )
@@ -156,20 +151,15 @@ function BulkCheckBar({ index, catalog, onFinish }: { index: SongIndex; catalog:
 
   function start() {
     const minutes = Math.max(1, Math.ceil((targets.length * 4) / 60))
-    const ok = confirm(
-      `要重新查詢 ${targets.length} 首歌的收錄狀況嗎？\n\n` +
-        `有機台記為「無」或「?」的歌，會用官網結果覆蓋標記；只是缺少某些機台紀錄的歌，只補上缺的機台。官網找不到的歌，原本的標記不變。\n\n` +
-        `一首一首查，大約需要 ${minutes} 分鐘，期間請保持 app 開啟。`,
-    )
-    if (ok) void runBulkCheck(targets)
+    if (confirm(msg.bulkConfirm(targets.length, minutes))) void runBulkCheck(targets)
   }
 
   return (
     <div className="card bulk-check">
       <div className="bulk-head">
-        <span className="small">{targets.length} 首歌有機台記為「無」、「?」或還沒查過</span>
+        <span className="small">{msg.bulkPending(targets.length)}</span>
         <button type="button" className="ghost" onClick={start}>
-          <Icon name="refresh" size={18} /> 重新查詢
+          <Icon name="refresh" size={18} /> {msg.bulkStart}
         </button>
       </div>
     </div>
@@ -178,7 +168,7 @@ function BulkCheckBar({ index, catalog, onFinish }: { index: SongIndex; catalog:
 
 function SkeletonList() {
   return (
-    <ul className="song-list" aria-busy="true" aria-label="載入中">
+    <ul className="song-list" aria-busy="true" aria-label={msg.loading}>
       {[0, 1, 2, 3].map((i) => (
         <li key={i} className="song-row skeleton">
           <div className="artwork" style={{ width: 56, height: 56 }} />
@@ -249,9 +239,9 @@ function Results(props: {
     return (
       <div className="empty">
         <Icon name="music" size={40} />
-        <p>還沒有歌。把會唱的歌加進來，下次點歌就不用想了。</p>
+        <p>{msg.emptyList}</p>
         <Link to="/new" className="button primary">
-          <Icon name="plus" /> 新增第一首
+          <Icon name="plus" /> {msg.addFirstSong}
         </Link>
       </div>
     )
@@ -260,15 +250,15 @@ function Results(props: {
     return (
       <div className="empty">
         <Icon name="search" size={40} />
-        <p>沒有符合條件的歌</p>
-        {brand !== 'all' && <p className="small muted">只會列出標記為「有收錄」的歌</p>}
+        <p>{msg.noMatches}</p>
+        {brand !== 'all' && <p className="small muted">{msg.onlyAvailableShown}</p>}
       </div>
     )
   }
 
   return (
     <>
-    <p className="count small muted">{songs.length} 首</p>
+    <p className="count small muted">{msg.songCount(songs.length)}</p>
     <ul className="song-list">
       {songs.map((s) => (
         <li key={s.id}>

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { msg } from '../lib/i18n'
 import { supabase } from '../lib/supabase'
 
 export default function SetPassword({ onDone }: { onDone: () => void }) {
@@ -18,9 +19,9 @@ export default function SetPassword({ onDone }: { onDone: () => void }) {
   return (
     <form className="login card" onSubmit={submit}>
       <h1>歌リスト</h1>
-      <h2>設定新密碼</h2>
+      <h2>{msg.setNewPassword}</h2>
       <label>
-        新密碼
+        {msg.newPassword}
         <input
           type="password"
           autoComplete="new-password"
@@ -31,7 +32,7 @@ export default function SetPassword({ onDone }: { onDone: () => void }) {
         />
       </label>
       {error && <p className="error">{error}</p>}
-      <button className="primary" disabled={busy}>{busy ? '儲存中…' : '儲存'}</button>
+      <button className="primary" disabled={busy}>{busy ? msg.saving : msg.save}</button>
     </form>
   )
 }

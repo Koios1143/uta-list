@@ -1,27 +1,22 @@
 import { useState, type FormEvent } from 'react'
+import LanguageToggle from '../components/LanguageToggle'
+import { msg } from '../lib/i18n'
 import { appUrl, supabase } from '../lib/supabase'
 
 type Mode = 'signin' | 'signup' | 'forgot'
 
-const TITLE: Record<Mode, string> = { signin: '登入', signup: '註冊', forgot: '重設密碼' }
+const title = (mode: Mode) => ({ signin: msg.signIn, signup: msg.signUp, forgot: msg.resetPassword })[mode]
 
-const AUTH_ERRORS: Record<string, string> = {
-  'Invalid login credentials': 'Email 或密碼錯誤',
-  'Email not confirmed': '還沒完成 email 驗證，請先點驗證信裡的連結',
-  'Email link is invalid or has expired': '連結已失效或過期，請重新申請',
-  'Email rate limit exceeded': '寄信次數暫時達到上限，請過一陣子再試',
-  'User already registered': '這個 email 已經註冊過，請直接登入',
-  'Unsupported provider: provider is not enabled': 'Google 登入尚未啟用',
-}
-const translate = (message: string | null) => (message ? (AUTH_ERRORS[message] ?? message) : null)
+const translate = (message: string) => (msg.authErrors as Record<string, string>)[message] ?? message
 
 // 用 email + 密碼：加到主畫面的 iOS PWA 收不到 magic link 的 redirect。
 export default function Login({ initialError }: { initialError: string | null }) {
   const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(translate(initialError))
-  const [notice, setNotice] = useState<string | null>(null)
+  // 存原始訊息，顯示時才翻譯，切換語言時已顯示的訊息也會跟著換。
+  const [error, setError] = useState<string | null>(initialError)
+  const [notice, setNotice] = useState<'signUpSent' | 'resetSent' | null>(null)
   const [busy, setBusy] = useState(false)
 
   function switchTo(next: Mode) {
@@ -36,7 +31,7 @@ export default function Login({ initialError }: { initialError: string | null })
     // 成功時瀏覽器會整頁跳轉到 Google，之後導回 appUrl；只有失敗才會回到這裡。
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: appUrl } })
     if (error) {
-      setError(translate(error.message))
+      setError(error.message)
       setBusy(false)
     }
   }
@@ -54,15 +49,15 @@ export default function Login({ initialError }: { initialError: string | null })
           : await supabase.auth.resetPasswordForEmail(email, { redirectTo: appUrl })
     setBusy(false)
     if (result.error) {
-      setError(translate(result.error.message))
+      setError(result.error.message)
       return
     }
     // signUp 在不需要 email 驗證時會直接回傳 session，App 會自動切換畫面。
     if (mode === 'signup' && !('session' in result.data && result.data.session)) {
-      setNotice('驗證信已寄出，請到信箱點連結完成註冊，再回來登入。若這個 email 已經註冊過，請直接登入或重設密碼。')
+      setNotice('signUpSent')
     }
     if (mode === 'forgot') {
-      setNotice('如果這個 email 有註冊，重設密碼的信已經寄出。點信中的連結即可設定新密碼。')
+      setNotice('resetSent')
     }
   }
 
@@ -72,19 +67,19 @@ export default function Login({ initialError }: { initialError: string | null })
       {mode !== 'forgot' && (
         <>
           <button type="button" className="google" onClick={signInWithGoogle} disabled={busy}>
-            <GoogleLogo /> 使用 Google 帳號{mode === 'signup' ? '註冊' : '登入'}
+            <GoogleLogo /> {mode === 'signup' ? msg.googleSignUp : msg.googleSignIn}
           </button>
-          <p className="divider small muted">或使用 email</p>
+          <p className="divider small muted">{msg.orUseEmail}</p>
         </>
       )}
-      <h2>{TITLE[mode]}</h2>
+      <h2>{title(mode)}</h2>
       <label>
-        Email
+        {msg.email}
         <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
       </label>
       {mode !== 'forgot' && (
         <label>
-          密碼
+          {msg.password}
           <input
             type="password"
             autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
@@ -95,19 +90,20 @@ export default function Login({ initialError }: { initialError: string | null })
           />
         </label>
       )}
-      {error && <p className="error">{error}</p>}
-      {notice && <p className="notice">{notice}</p>}
-      <button className="primary" disabled={busy}>{busy ? '處理中…' : TITLE[mode]}</button>
+      {error && <p className="error">{translate(error)}</p>}
+      {notice && <p className="notice">{msg[notice]}</p>}
+      <button className="primary" disabled={busy}>{busy ? msg.processing : title(mode)}</button>
       <div className="row between small">
         {mode === 'signin' ? (
           <>
-            <button type="button" className="link" onClick={() => switchTo('signup')}>建立帳號</button>
-            <button type="button" className="link" onClick={() => switchTo('forgot')}>忘記密碼</button>
+            <button type="button" className="link" onClick={() => switchTo('signup')}>{msg.createAccount}</button>
+            <button type="button" className="link" onClick={() => switchTo('forgot')}>{msg.forgotPassword}</button>
           </>
         ) : (
-          <button type="button" className="link" onClick={() => switchTo('signin')}>← 回到登入</button>
+          <button type="button" className="link" onClick={() => switchTo('signin')}>{msg.backToSignIn}</button>
         )}
       </div>
+      <LanguageToggle className="link small" />
     </form>
   )
 }

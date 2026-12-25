@@ -24,14 +24,14 @@ async function signedIn(request: Request, env: Env): Promise<boolean> {
 
 export async function onRequestGet({ request, env }: { request: Request; env: Env }): Promise<Response> {
   if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) {
-    return json({ error: 'Cloudflare Pages 缺少 VITE_SUPABASE_URL 或 VITE_SUPABASE_ANON_KEY 環境變數' }, 500)
+    return json({ error: 'Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in Cloudflare Pages' }, 500)
   }
-  if (!(await signedIn(request, env))) return json({ error: '請先登入' }, 401)
+  if (!(await signedIn(request, env))) return json({ error: 'Sign-in required' }, 401)
 
   const params = new URL(request.url).searchParams
   const title = params.get('title')?.trim() ?? ''
   const artist = params.get('artist')?.trim() ?? ''
-  if (!title) return json({ error: '缺少歌名' }, 400)
+  if (!title) return json({ error: 'Missing title' }, 400)
 
   // 快取鍵不含使用者資訊，同一首歌一天內只向官網查一次。查詢邏輯改變時把 v 加一，讓舊結果失效。
   // fresh=1（使用者按「重新查詢官網」）時跳過快取，一定重新查詢。

@@ -111,6 +111,8 @@ img { display: block; }
   display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--tap);
   font-weight: 800; font-size: 1.15rem; color: var(--text); text-decoration: none; letter-spacing: 0.02em;
 }
+.topbar-actions { display: flex; }
+.topbar-actions button { white-space: nowrap; }
 .brand img { border-radius: 7px; }
 
 .page-head { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3) calc(var(--space-2) * -1); }
@@ -165,7 +167,7 @@ label > input, label > select, label > textarea { margin-top: 6px; color: var(--
 .search .icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .search input { padding-left: 42px; margin: 0; border-radius: 999px; background: var(--surface); }
 
-.segmented { display: inline-flex; background: var(--surface-2); border-radius: var(--radius-m); padding: 3px; gap: 2px; }
+.segmented { display: inline-flex; flex: none; white-space: nowrap; background: var(--surface-2); border-radius: var(--radius-m); padding: 3px; gap: 2px; }
 .segmented button {
   min-height: 40px; min-width: 44px; padding: 0 var(--space-3); border: none; border-radius: 9px;
   background: transparent; color: var(--muted); font-weight: 600;

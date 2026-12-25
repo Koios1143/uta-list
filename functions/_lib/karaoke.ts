@@ -21,6 +21,7 @@ export function bestMatch<T extends { title: string; artist: string }>(candidate
   return mine.find((c) => normalize(c.title) === normalize(title)) ?? mine.find((c) => base(c.title) === base(title))
 }
 
+// 錯誤訊息用英文技術說明，前端會依介面語言加上「DAM 查詢失敗：」之類的開頭。
 async function guard(run: () => Promise<BrandLookup>): Promise<BrandLookup> {
   try {
     return await run()
@@ -46,7 +47,7 @@ async function damCall<T>(api: string, body: Record<string, unknown>): Promise<D
     body: JSON.stringify({ modelTypeCode: '1', ...body, ...DAM_AUTH }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
-  if (!res.ok) throw new Error(`DAM 查詢失敗 (${res.status})`)
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const json = (await res.json()) as DamResponse<T>
   // 查無資料時 statusCode 不是 0000，但不算錯誤。
   return json
@@ -90,10 +91,10 @@ const JOY = 'https://www.joysound.com'
 
 async function joyPayload(path: string): Promise<string> {
   const res = await fetch(JOY + path, { headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) })
-  if (!res.ok) throw new Error(`JOYSOUND 查詢失敗 (${res.status})`)
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const html = await res.text()
   const chunks = [...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)].map((m) => JSON.parse(m[1]) as string)
-  if (!chunks.length) throw new Error('JOYSOUND 頁面格式改變，無法解析')
+  if (!chunks.length) throw new Error('Unexpected page format')
   return chunks.join('')
 }
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { msg } from '../lib/i18n'
 import type { QuickAdd } from '../lib/useQuickAdd'
 import type { Track } from '../lib/track'
 import Icon from './Icon'
@@ -19,7 +20,7 @@ export default function TrackRow({ track, leading, detail, quick }: { track: Tra
         className="track-open"
         to={songId ? `/song/${songId}` : '/new'}
         state={songId ? undefined : state}
-        aria-label={songId ? `打開 ${track.title}` : `查看並新增 ${track.title}`}
+        aria-label={songId ? msg.openSong(track.title) : msg.viewAndAddSong(track.title)}
       >
         {leading}
         <div className="song-meta">
@@ -29,14 +30,14 @@ export default function TrackRow({ track, leading, detail, quick }: { track: Tra
         </div>
       </Link>
       {songId ? (
-        <Link className="in-list" to={`/song/${songId}`} aria-label={`${track.title} 已在歌單，打開`}>
-          已加入
+        <Link className="in-list" to={`/song/${songId}`} aria-label={msg.openAddedSong(track.title)}>
+          {msg.added}
         </Link>
       ) : (
         <button
           type="button"
           className="add-button"
-          aria-label={`把 ${track.title} 加入歌單`}
+          aria-label={msg.addToList(track.title)}
           disabled={add?.state === 'adding'}
           onClick={() => quick.add(track)}
         >

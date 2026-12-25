@@ -3,6 +3,7 @@
 
 import type { BrowseKind } from './browse'
 import { cached, DAY } from './cache'
+import { msg } from './i18n'
 import { normalize } from './normalize'
 import { yearOf, type Track } from './track'
 
@@ -75,7 +76,7 @@ async function request<T>(url: string, signal?: AbortSignal): Promise<T> {
     const res = await fetch(url, { signal })
     if (res.ok) return (await res.json()) as T
     if (res.status !== 503 || attempt === 3) {
-      throw new Error(res.status === 503 ? 'MusicBrainz 暫時忙碌，請稍後再試' : `MusicBrainz 查詢失敗 (${res.status})`)
+      throw new Error(res.status === 503 ? msg.musicBrainzBusy : msg.musicBrainzFailed(res.status))
     }
     await sleep(1000 * (Number(res.headers.get('retry-after')) || 1 + attempt))
   }

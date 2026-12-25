@@ -1,4 +1,5 @@
 import { supabase } from './lib/supabase'
+import { msg } from './lib/i18n'
 import type {
   Availability,
   AvailabilityStatus,
@@ -13,7 +14,7 @@ import type {
 
 function unwrap<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {
   if (error) throw new Error(error.message)
-  if (data === null) throw new Error('查無資料')
+  if (data === null) throw new Error(msg.noData)
   return data
 }
 

@@ -13,7 +13,7 @@ export default defineConfig({
       manifest: {
         name: '歌リスト',
         short_name: '歌リスト',
-        description: '個人卡拉OK歌單：Key、收錄機種、分數紀錄',
+        description: 'カラオケの持ち歌リスト：キー、配信機種、採点の記録',
         lang: 'ja',
         display: 'standalone',
         start_url: '/',

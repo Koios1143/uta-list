@@ -4,6 +4,7 @@ import Artwork from '../components/Artwork'
 import Icon from '../components/Icon'
 import TrackRow from '../components/TrackRow'
 import { browsePath } from '../lib/browse'
+import { msg } from '../lib/i18n'
 import { searchTracks } from '../lib/music'
 import { normalize } from '../lib/normalize'
 import type { Track } from '../lib/track'
@@ -60,37 +61,37 @@ export default function Search() {
   return (
     <>
       <div className="page-head">
-        <button type="button" className="icon-button" aria-label="返回" onClick={() => navigate(-1)}>
+        <button type="button" className="icon-button" aria-label={msg.back} onClick={() => navigate(-1)}>
           <Icon name="back" />
         </button>
-        <h1>搜尋</h1>
+        <h1>{msg.search}</h1>
       </div>
 
       <label className="search">
         <Icon name="search" />
         <input
           type="search"
-          aria-label="搜尋歌手或歌曲"
-          placeholder="歌手或歌名"
+          aria-label={msg.searchArtistOrSong}
+          placeholder={msg.searchHint}
           autoFocus={!term}
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
       </label>
 
-      {q.length >= 2 && !current && <div className="card skeleton search-skeleton" aria-busy="true" aria-label="搜尋中" />}
+      {q.length >= 2 && !current && <div className="card skeleton search-skeleton" aria-busy="true" aria-label={msg.searching} />}
       {current && 'error' in current && <p className="error">{current.error}</p>}
       {current && 'tracks' in current && tracks.length === 0 && (
         <div className="empty">
           <Icon name="search" size={40} />
-          <p>找不到「{q}」</p>
+          <p>{msg.notFound(q)}</p>
         </div>
       )}
-      {tracks[0]?.source === 'musicbrainz' && <p className="muted small">Apple Music 找不到或暫時無法使用，以下來自 MusicBrainz</p>}
+      {tracks[0]?.source === 'musicbrainz' && <p className="muted small">{msg.fromMusicBrainz}</p>}
 
       {artists.length > 0 && (
         <section className="search-section">
-          <h2>歌手</h2>
+          <h2>{msg.artist}</h2>
           <ul className="song-list">
             {artists.map((t) => (
               <li key={t.artist}>
@@ -100,7 +101,7 @@ export default function Search() {
                   </span>
                   <div className="song-meta">
                     <strong className="song-title">{t.artist}</strong>
-                    <span className="muted small">看這位歌手的所有歌</span>
+                    <span className="muted small">{msg.seeAllSongs}</span>
                   </div>
                   <Icon name="chevron" />
                 </Link>
@@ -112,7 +113,7 @@ export default function Search() {
 
       {tracks.length > 0 && (
         <section className="search-section">
-          <h2>歌曲</h2>
+          <h2>{msg.songs}</h2>
           <ul className="song-list">
             {tracks.map((t) => (
               <TrackRow

@@ -1,6 +1,8 @@
 // 各採點方案的詳細項目。總合得点沿用 score_entries.score，其餘項目存在 score_entries.details（jsonb）。
 // 新增或調整項目只改這個檔案；key 一旦有資料就不要改名。
 
+import { msg } from './i18n'
+
 export type ScoreField =
   | { key: string; label: string; kind: 'number'; min: number; max: number; step: number; unit?: string }
   | { key: string; label: string; kind: 'count' }
@@ -73,8 +75,8 @@ function dam({ bonus, techniques = [], heart = false }: { bonus: ScoreField; tec
     {
       title: 'ビブラート',
       fields: [
-        count('vibrato_count', '次數'),
-        num('vibrato_sec', '合計秒數', 600, 0.1, '秒'),
+        count('vibrato_count', msg.times),
+        num('vibrato_sec', msg.totalSeconds, 600, 0.1, '秒'),
         stars('vibrato_skill', '上手さ'),
         { key: 'vibrato_type', label: 'タイプ', kind: 'vibrato', scheme: 'dam', options: DAM_VIBRATO_TYPES },
       ],
@@ -88,13 +90,15 @@ function dam({ bonus, techniques = [], heart = false }: { bonus: ScoreField; tec
   ]
 }
 
-const DAM_BASE = dam({ bonus: bonus('pitch_bonus', '音程ボーナス') })
-const DAM_AI = dam({ bonus: bonus('ai_bonus', 'Ai 感性ボーナス') })
-const DAM_AI_HEART = dam({
-  bonus: bonus('heart_bonus', 'ハートボーナス'),
-  techniques: [count('accent', 'アクセント'), count('hammering', 'ハンマリング')],
-  heart: true,
-})
+// 項目名稱有一部分隨介面語言改變，所以每次使用時才建立。
+const DAM_BASE = () => dam({ bonus: bonus('pitch_bonus', '音程ボーナス') })
+const DAM_AI = () => dam({ bonus: bonus('ai_bonus', 'Ai 感性ボーナス') })
+const DAM_AI_HEART = () =>
+  dam({
+    bonus: bonus('heart_bonus', 'ハートボーナス'),
+    techniques: [count('accent', 'アクセント'), count('hammering', 'ハンマリング')],
+    heart: true,
+  })
 
 export const JOY_SPEEDS = ['遅い', '標準', '早い'] as const
 export const JOY_DEPTHS = ['深い', '標準', '浅い'] as const
@@ -130,10 +134,10 @@ const JOY_SCORES: ScoreGroup[] = [
   },
 ]
 
-const JOY_MASTER = JOY_SCORES
-const JOY_AI: ScoreGroup[] = [{ title: 'ボーナス', fields: [bonus('ai_bonus', 'AI ボーナス')] }, ...JOY_SCORES]
+const JOY_MASTER = () => JOY_SCORES
+const JOY_AI = (): ScoreGroup[] => [{ title: 'ボーナス', fields: [bonus('ai_bonus', 'AI ボーナス')] }, ...JOY_SCORES]
 
-const BY_SYSTEM: Record<string, ScoreGroup[]> = {
+const BY_SYSTEM: Record<string, () => ScoreGroup[]> = {
   '精密採点Ai Heart': DAM_AI_HEART,
   '精密採点Ai': DAM_AI,
   '精密採点コラボ': DAM_BASE,
@@ -150,7 +154,7 @@ const BY_SYSTEM: Record<string, ScoreGroup[]> = {
 
 // 評価コメント放在每個方案的最後。
 export function scoreGroups(systemName: string): ScoreGroup[] {
-  return [...(BY_SYSTEM[systemName] ?? []), { fields: [comment] }]
+  return [...(BY_SYSTEM[systemName]?.() ?? []), { fields: [comment] }]
 }
 
 export function formatField(field: ScoreField, value: number | string): string {
@@ -160,7 +164,7 @@ export function formatField(field: ScoreField, value: number | string): string {
     case 'number':
       return field.unit === '%' ? `${value}%` : field.unit === '秒' ? `${value} 秒` : String(value)
     case 'count':
-      return `${value} 次`
+      return msg.timesValue(value)
     case 'stars':
       return `${value} / ${field.max}`
     default:
@@ -188,7 +192,7 @@ export function parseDetails(groups: ScoreGroup[], input: Record<string, string>
     const whole = field.kind === 'count' || field.kind === 'level'
     const halves = field.kind === 'stars' && !Number.isInteger(value * 2)
     if (!Number.isFinite(value) || value < min || value > max || (whole && !Number.isInteger(value)) || halves)
-      return { error: `${field.label} 需在 ${min} 到 ${max} 之間${whole ? '的整數' : ''}` }
+      return { error: msg.fieldOutOfRange(field.label, min, max, whole) }
     details[field.key] = value
   }
   return { details }

@@ -1,5 +1,6 @@
 import { setAvailabilityMany } from '../api'
-import type { AvailabilityStatus, Brand, Machine } from '../types'
+import { BRAND_LABEL, type AvailabilityStatus, type Brand, type Machine } from '../types'
+import { msg } from './i18n'
 import { statusesFor, type BrandLookup, type KaraokeLookup } from './karaoke'
 import { supabase } from './supabase'
 
@@ -9,7 +10,8 @@ async function lookupKaraoke(title: string, artist: string, fresh: boolean): Pro
     headers: { Authorization: `Bearer ${data.session?.access_token ?? ''}` },
   })
   const body = (await res.json().catch(() => null)) as (KaraokeLookup & { error?: string }) | null
-  if (!res.ok || !body) throw new Error(body?.error ?? `收錄查詢失敗 (${res.status})`)
+  if (res.status === 401) throw new Error(msg.signInAgain)
+  if (!res.ok || !body) throw new Error([msg.availabilityFailed(res.status), body?.error].filter(Boolean).join(' '))
   return body
 }
 
@@ -45,12 +47,10 @@ export function autoCheckAvailability(
 }
 
 export function describeLookup(brand: Brand, r: BrandLookup): string {
-  const name = brand === 'dam' ? 'DAM' : 'JOYSOUND'
-  if (r.status === 'found') return `${name} 官網有這首歌`
+  const name = BRAND_LABEL[brand]
+  if (r.status === 'found') return msg.lookupFound(name)
   if (r.status === 'not_found') {
-    return r.candidates
-      ? `${name} 官網搜尋到 ${r.candidates} 筆，但歌名或歌手對不上`
-      : `${name} 官網搜尋沒有任何結果`
+    return r.candidates ? msg.lookupMismatch(name, r.candidates) : msg.lookupEmpty(name)
   }
-  return `${name} 查詢失敗：${r.message}`
+  return msg.lookupError(name, r.message)
 }

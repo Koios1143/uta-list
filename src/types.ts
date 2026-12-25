@@ -1,4 +1,5 @@
 import type { ScoreDetails } from './lib/scoreFields'
+import { msg } from './lib/i18n'
 
 export type Brand = 'joysound' | 'dam'
 export type AvailabilityStatus = 'yes' | 'no' | 'unknown'
@@ -69,7 +70,7 @@ export interface BestScore {
 export const KEY_RANGE = 7
 
 export function formatKey(shift: number): string {
-  if (shift === 0) return '原調'
+  if (shift === 0) return msg.originalKey
   return shift > 0 ? `+${shift}` : `${shift}`
 }
 
